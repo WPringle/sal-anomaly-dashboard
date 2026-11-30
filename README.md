@@ -9,6 +9,7 @@ Live at <https://wpringle.github.io/sal-anomaly-dashboard/>
 ```
 ├── index.html                 # redirect to tpxo.html
 ├── tpxo.html                  # TPXO harmonic validation dashboard (standalone)
+├── resolution.html            # Icos30 vs RRS6to18 resolution analysis (standalone)
 ├── css/style.css
 └── img/
     ├── tpxo/
@@ -16,12 +17,17 @@ Live at <https://wpringle.github.io/sal-anomaly-dashboard/>
     │   ├── atm-tide-only/
     │   ├── ZAE0.0/ ZAE0.1/ ZAE0.2/ ZAE0.4/
     │   └── salfix-45d/
-    └── tidal_rmse_diff/       # per-constituent RMSE difference + amp bias maps
+    ├── tidal_rmse_diff/       # per-constituent RMSE difference + amp bias maps
+    └── analysis/              # resolution.html figures (tools/analyze_resolution.py)
 ```
 
 `tpxo.html` is self-contained: it loads no JSON and pulls image paths directly
 from the `img/` tree, so adding plots is a matter of dropping files in and
 updating the path maps in its inline `<script>`.
+
+`resolution.html` is built the same way: `tools/analyze_resolution.py` writes
+`img/analysis/` and `tools/resolution_metrics.json`, and
+`tools/make_resolution_page.py` writes the tables into the page.
 
 ## Station time series
 
