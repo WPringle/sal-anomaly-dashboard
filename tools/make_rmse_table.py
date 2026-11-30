@@ -61,7 +61,14 @@ COLUMNS = [
     ("JSL-bandpass-66d", "+ bandpass", "45d 3D", "#e377c2", "3d"),
     ("JSL-rerun-66d", "+ JSL rerun", "45d 3D", "#8c564b", "3d"),
     ("JSL-SYNBATH-n50-66d", "+ SYNBATH, n=50", "45d 3D", "#bcbd22", "3d"),
+    # Different mesh (RRSwISC6to18E3r5, 6-18 km), metrics on its own cells. Its
+    # own group, so it sits behind a divider and takes no best/worst marks from
+    # the IcoswISC30E3r5 progression it is not like-for-like with.
+    ("RRS6to18-JSL-66d", "RRS 6&ndash;18 km", "45d 3D", "#ff7f0e", "mesh"),
 ]
+
+# Columns that start a new group and get the left divider.
+DIVIDERS = {"SAL29-45d", "RRS6to18-JSL-66d"}
 
 
 def value(metrics, key, region, ci):
@@ -76,7 +83,7 @@ def build_panel(metrics, region, panel_id, active):
         '            <th>Con</th>',
     ]
     for key, label, sub, colour, group in COLUMNS:
-        cls = ' class="grp"' if key == "SAL29-45d" else ""
+        cls = ' class="grp"' if key in DIVIDERS else ""
         head.append(
             f'            <th{cls}><span class="run-badge" style="background:{colour}">'
             f"</span>{label}<br><small>{sub}</small></th>"
@@ -95,7 +102,7 @@ def build_panel(metrics, region, panel_id, active):
             marks[lo] = "best"
             marks[hi] = "worst"
         for key, _, _, _, _ in COLUMNS:
-            classes = [c for c in (marks.get(key), "grp" if key == "SAL29-45d" else None) if c]
+            classes = [c for c in (marks.get(key), "grp" if key in DIVIDERS else None) if c]
             attr = f' class="{" ".join(classes)}"' if classes else ""
             row.append(f"<td{attr}>{vals[key]:.3f}</td>")
         row.append("</tr>")

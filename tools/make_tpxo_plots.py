@@ -20,12 +20,17 @@ Complex RMSE follows the definition printed at the top of tpxo.html:
 
     Ec = sqrt[ 1/2 (Am^2 + At^2) - Am At cos(phim - phit) ]
 
+Runs on another mesh (RUN_MESH) are compared on their own cells. For runs in
+MODEL_AMP_RUNS the model amplitude map <C>_plot.png is drawn here too.
+
 Run it with the E3SM unified environment:
 
     source /global/common/software/e3sm/anaconda_envs/load_e3sm_unified_1.13.0_pm-cpu.sh
-    python tools/make_tpxo_plots.py
+    python tools/make_tpxo_plots.py                       # everything
+    python tools/make_tpxo_plots.py --runs RRS6to18-JSL-66d   # one run, merged
 
-Takes a few minutes; writes 75 PNGs and tools/tpxo_metrics.json.
+A full run takes a few minutes and rewrites every PNG and tools/tpxo_metrics.json;
+--runs touches only the named runs' images and their entries in the JSON.
 """
 
 import json
@@ -101,7 +106,30 @@ RUNS = {
         "IcoswISC30E3r5_JSL.mpaso.hist.am.harmonicAnalysis.0001-03-01.nc",
         "S&McW + JSL boxcar, SYNBATH roughness, SAL n=50 (45d)",
     ),
+    "RRS6to18-JSL-66d": (
+        f"{E3SM}/RRSwISC6to18E3r5_JSL/saved_runs/run_JSL_dt180_66day_20261127/"
+        "RRSwISC6to18E3r5_JSL.mpaso.hist.am.harmonicAnalysis.0001-03-01.nc",
+        "RRSwISC6to18E3r5 (6–18 km), S&McW + JSL boxcar, SAL n=50 (45d)",
+    ),
 }
+
+# Runs on a mesh other than IcoswISC30E3r5: run key -> (mesh file, mesh name).
+# Every metric and map for these is computed on their own cells, so the region
+# masks and area weights follow that mesh. Any file with lonCell, latCell,
+# bottomDepth and areaCell will do; the initial-condition file is used because
+# it lives in inputdata and cannot be overwritten by a later run.
+RUN_MESH = {
+    "RRS6to18-JSL-66d": (
+        "/global/cfs/cdirs/e3sm/inputdata/ocn/mpas-o/RRSwISC6to18E3r5/"
+        "mpaso.RRSwISC6to18E3r5.20250205.nc",
+        "RRSwISC6to18E3r5",
+    ),
+}
+DEFAULT_MESH_NAME = "IcoswISC30E3r5"
+
+# Runs whose model amplitude map (<C>_plot.png) this script draws. The older
+# 3D runs' maps were produced elsewhere and are left alone.
+MODEL_AMP_RUNS = {"RRS6to18-JSL-66d"}
 
 CONSTITUENTS = ["M2", "S2", "N2", "K1", "O1"]
 
@@ -130,16 +158,13 @@ def log(msg):
 # mesh and regridding
 
 
-def load_mesh():
-    m = xr.open_dataset(MESH, decode_timedelta=False)
-    lon = np.degrees(m.lonCell.values) % 360.0
-    lat = np.degrees(m.latCell.values)
-    return {
-        "lon": lon,
-        "lat": lat,
-        "depth": m.bottomDepth.values,
-        "area": m.areaCell.values,
-    }
+def load_mesh(path=MESH):
+    with xr.open_dataset(path, decode_timedelta=False) as m:
+        lon = np.degrees(m.lonCell.values) % 360.0
+        lat = np.degrees(m.latCell.values)
+        depth = np.squeeze(m.bottomDepth.values)
+        area = np.squeeze(m.areaCell.values)
+    return {"lon": lon, "lat": lat, "depth": depth, "area": area}
 
 
 def build_regridder(mesh):
@@ -314,97 +339,149 @@ def area_weighted_rms(values, weights):
 # --------------------------------------------------------------------------
 
 
-def main():
-    log("loading mesh")
-    mesh = load_mesh()
-    log(f"  {mesh['lon'].size} cells")
+def mesh_for(run):
+    """(path, name) of the mesh a run is on."""
+    return RUN_MESH.get(run, (MESH, DEFAULT_MESH_NAME))
 
-    log("building regridder")
-    glon, glat, gidx = build_regridder(mesh)
-    log(f"  grid {glon.size} x {glat.size}")
+
+def main(argv=None):
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument(
+        "--runs",
+        nargs="+",
+        choices=sorted(RUNS),
+        help="only these runs; their metrics are merged into the existing "
+        "tpxo_metrics.json and the TPXO9 reference maps are not redrawn",
+    )
+    args = ap.parse_args(argv)
+
+    runs = args.runs or list(RUNS)
+    partial = args.runs is not None
+    mpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tpxo_metrics.json")
 
     metrics = {}
+    if partial and os.path.exists(mpath):
+        with open(mpath) as fh:
+            metrics = json.load(fh)
 
-    for c in CONSTITUENTS:
-        log(f"\n=== {c}")
-        at, pt, tpxo_ocean = tpxo_at_cells(c, mesh)
+    # Group runs by mesh so each mesh is loaded, regridded and TPXO-sampled once.
+    by_mesh = {}
+    for run in runs:
+        by_mesh.setdefault(mesh_for(run), []).append(run)
 
-        # Amplitude maps show the ocean as the model plots do; the error maps
-        # additionally drop water shallower than 20 m, matching the metric
-        # definition on the page.
-        amp_valid = tpxo_ocean & np.isfinite(at)
-        err_valid = amp_valid & (mesh["depth"] > 20)
+    for (mesh_path, mesh_name), mesh_runs in by_mesh.items():
+        log(f"\nloading mesh {mesh_name}")
+        mesh = load_mesh(mesh_path)
+        log(f"  {mesh['lon'].size} cells")
 
-        # --- TPXO reference, run-independent
-        out = os.path.join(IMG, "tpxo9", f"{c}_amp.png")
-        w = mesh["area"][err_valid]
-        title = (
-            f"{c} Amplitude (TPXO9-atlas v5) [m]\n"
-            f"sampled to IcoswISC30E3r5 cells   "
-            f"mean {at[err_valid].mean():.3f} m, max {at[amp_valid].max():.2f} m"
-        )
-        plot_amplitude(
-            glon,
-            glat,
-            to_grid(at, amp_valid, gidx),
-            to_grid(pt, amp_valid, gidx),
-            c,
-            title,
-            out,
-        )
-        log(f"  wrote {os.path.relpath(out, REPO)}")
+        log("building regridder")
+        glon, glat, gidx = build_regridder(mesh)
+        log(f"  grid {glon.size} x {glat.size}")
 
-        for run, (path, label) in RUNS.items():
-            with xr.open_dataset(path, decode_timedelta=False) as h:
-                am = h[f"{c}Amplitude"].values[0].astype(np.float64)
-                pm = h[f"{c}Phase"].values[0].astype(np.float64)
+        # The TPXO9 reference panel is drawn once, on the default mesh, so it
+        # stays identical for every run it is shown under.
+        draw_reference = (not partial) and mesh_name == DEFAULT_MESH_NAME
 
-            valid = err_valid & np.isfinite(am) & np.isfinite(pm)
-            bias = am - at
-            dphi = np.radians(pm - pt)
-            ec = np.sqrt(
-                np.maximum(0.5 * (am**2 + at**2) - am * at * np.cos(dphi), 0.0)
-            )
+        for c in CONSTITUENTS:
+            log(f"\n=== {c} on {mesh_name}")
+            at, pt, tpxo_ocean = tpxo_at_cells(c, mesh)
 
-            regions = region_masks(mesh, valid)
-            mrec = {}
-            for rname, rmask in regions.items():
-                w = mesh["area"][rmask]
-                mrec[rname] = {
-                    "rmse_cm": 100.0 * area_weighted_rms(ec[rmask], w),
-                    "bias_cm": 100.0 * float(np.average(bias[rmask], weights=w)),
-                }
-            metrics.setdefault(run, {})[c] = mrec
+            # Amplitude maps show the ocean as the model plots do; the error maps
+            # additionally drop water shallower than 20 m, matching the metric
+            # definition on the page.
+            amp_valid = tpxo_ocean & np.isfinite(at)
+            err_valid = amp_valid & (mesh["depth"] > 20)
 
-            g = mrec["global"]
-            bias_out = os.path.join(IMG, run, f"{c}_bias.png")
-            plot_diverging(
-                glon,
-                glat,
-                to_grid(100.0 * bias, valid, gidx),
-                100.0 * AMAX[c] / 10.0,
-                f"{c} Amplitude bias — {label} [cm]\n"
-                f"model − TPXO9   area-weighted mean {g['bias_cm']:+.2f} cm",
-                bias_out,
-            )
+            if draw_reference:
+                out = os.path.join(IMG, "tpxo9", f"{c}_amp.png")
+                title = (
+                    f"{c} Amplitude (TPXO9-atlas v5) [m]\n"
+                    f"sampled to {mesh_name} cells   "
+                    f"mean {at[err_valid].mean():.3f} m, max {at[amp_valid].max():.2f} m"
+                )
+                plot_amplitude(
+                    glon,
+                    glat,
+                    to_grid(at, amp_valid, gidx),
+                    to_grid(pt, amp_valid, gidx),
+                    c,
+                    title,
+                    out,
+                )
+                log(f"  wrote {os.path.relpath(out, REPO)}")
 
-            rmse_out = os.path.join(IMG, run, f"{c}_rmse.png")
-            plot_sequential(
-                glon,
-                glat,
-                to_grid(100.0 * ec, valid, gidx),
-                100.0 * AMAX[c] / 5.0,
-                f"{c} Complex RMSE — {label} [cm]\n"
-                f"area-weighted: global {g['rmse_cm']:.2f}, "
-                f"deep {mrec['deep']['rmse_cm']:.2f}, "
-                f"shallow {mrec['shallow']['rmse_cm']:.2f} cm",
-                rmse_out,
-            )
-            log(
-                f"  {run:26s} Ec {g['rmse_cm']:6.2f} cm   bias {g['bias_cm']:+6.2f} cm"
-            )
+            for run in mesh_runs:
+                path, label = RUNS[run]
+                with xr.open_dataset(path, decode_timedelta=False) as h:
+                    am = h[f"{c}Amplitude"].values[0].astype(np.float64)
+                    pm = h[f"{c}Phase"].values[0].astype(np.float64)
 
-    mpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tpxo_metrics.json")
+                if run in MODEL_AMP_RUNS:
+                    # Model amplitude map in the style of the existing 3D-run
+                    # figures. Masked to TPXO ocean so the coastline matches the
+                    # reference panel shown underneath it on the page.
+                    mvalid = amp_valid & np.isfinite(am) & np.isfinite(pm)
+                    wa = mesh["area"][mvalid]
+                    plot_amplitude(
+                        glon,
+                        glat,
+                        to_grid(am, mvalid, gidx),
+                        to_grid(pm, mvalid, gidx),
+                        c,
+                        f"{c} Amplitude [m] — {label}\n"
+                        f"45-day harmonic analysis (days 20–65)   "
+                        f"area-wtd mean {np.average(am[mvalid], weights=wa):.3f} m, "
+                        f"max {am[mvalid].max():.2f} m",
+                        os.path.join(IMG, run, f"{c}_plot.png"),
+                    )
+
+                valid = err_valid & np.isfinite(am) & np.isfinite(pm)
+                bias = am - at
+                dphi = np.radians(pm - pt)
+                ec = np.sqrt(
+                    np.maximum(0.5 * (am**2 + at**2) - am * at * np.cos(dphi), 0.0)
+                )
+
+                regions = region_masks(mesh, valid)
+                mrec = {}
+                for rname, rmask in regions.items():
+                    w = mesh["area"][rmask]
+                    mrec[rname] = {
+                        "rmse_cm": 100.0 * area_weighted_rms(ec[rmask], w),
+                        "bias_cm": 100.0 * float(np.average(bias[rmask], weights=w)),
+                    }
+                metrics.setdefault(run, {})[c] = mrec
+
+                g = mrec["global"]
+                bias_out = os.path.join(IMG, run, f"{c}_bias.png")
+                plot_diverging(
+                    glon,
+                    glat,
+                    to_grid(100.0 * bias, valid, gidx),
+                    100.0 * AMAX[c] / 10.0,
+                    f"{c} Amplitude bias — {label} [cm]\n"
+                    f"model − TPXO9   area-weighted mean {g['bias_cm']:+.2f} cm",
+                    bias_out,
+                )
+
+                rmse_out = os.path.join(IMG, run, f"{c}_rmse.png")
+                plot_sequential(
+                    glon,
+                    glat,
+                    to_grid(100.0 * ec, valid, gidx),
+                    100.0 * AMAX[c] / 5.0,
+                    f"{c} Complex RMSE — {label} [cm]\n"
+                    f"area-weighted: global {g['rmse_cm']:.2f}, "
+                    f"deep {mrec['deep']['rmse_cm']:.2f}, "
+                    f"shallow {mrec['shallow']['rmse_cm']:.2f} cm",
+                    rmse_out,
+                )
+                log(
+                    f"  {run:26s} Ec {g['rmse_cm']:6.2f} cm   bias {g['bias_cm']:+6.2f} cm"
+                )
+
     with open(mpath, "w") as fh:
         json.dump(metrics, fh, indent=2, sort_keys=True)
     log(f"\nwrote {os.path.relpath(mpath, REPO)}")
