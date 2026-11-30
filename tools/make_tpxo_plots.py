@@ -52,7 +52,7 @@ SAVED = f"{E3SM}/IcoswISC30E3r5/saved_runs"
 
 # Any restart on this mesh carries the mesh fields; all runs share
 # IcoswISC30E3r5, so one file serves every run.
-MESH = f"{E3SM}/IcoswISC30E3r5_JSL/run/IcoswISC30E3r5_JSL.mpaso.rst.0001-03-08_00000.nc"
+MESH = f"{SAVED}/run_JSL_boxcar_66day_20261105/IcoswISC30E3r5_JSL.mpaso.rst.0001-03-08_00000.nc"
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = os.path.join(REPO, "img", "tpxo")
@@ -61,11 +61,6 @@ IMG = os.path.join(REPO, "img", "tpxo")
 # Keys match runDirs in tpxo.html. Verified against the published means in
 # saved_runs/README_valid_45day_suite.txt and against the existing plot titles.
 RUNS = {
-    "betaSAL-45d": (
-        f"{SAVED}/run_betaSAL_constCd_66day/hist/"
-        "IcoswISC30E3r5_betaSAL.mpaso.hist.am.harmonicAnalysis.0001-03-01.nc",
-        "β SAL, const Cᵈ (45d)",
-    ),
     "SAL29-45d": (
         f"{SAVED}/run_SAL29_constCd_66day/hist/"
         "IcoswISC30E3r5.mpaso.hist.am.harmonicAnalysis.0001-03-01.nc",
@@ -97,9 +92,14 @@ RUNS = {
         "JSL drag split into semidiurnal/diurnal bands (45d)",
     ),
     "JSL-rerun-66d": (
-        f"{E3SM}/IcoswISC30E3r5_JSL/run/"
+        f"{SAVED}/run_JSL_boxcar_66day_20261105/"
         "IcoswISC30E3r5_JSL.mpaso.hist.am.harmonicAnalysis.0001-03-01.nc",
         "S&McW + JSL boxcar, rerun 2026-11-05 (45d)",
+    ),
+    "JSL-SYNBATH-n50-66d": (
+        f"{SAVED}/run_JSL_SYNBATH_n50_66day_20261106/"
+        "IcoswISC30E3r5_JSL.mpaso.hist.am.harmonicAnalysis.0001-03-01.nc",
+        "S&McW + JSL boxcar, SYNBATH roughness, SAL n=50 (45d)",
     ),
 }
 

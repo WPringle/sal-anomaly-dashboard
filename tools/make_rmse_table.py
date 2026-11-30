@@ -53,7 +53,6 @@ TWOD = {
 COLUMNS = [
     ("bpanomaly", "BP Anomaly", "1yr 2D", "#2ca02c", "2d"),
     ("atm-tide-only", "Atm Only", "1yr 2D", "#1f77b4", "2d"),
-    ("betaSAL-45d", "&beta; SAL", "45d 3D", "#d62728", "3d"),
     ("SAL29-45d", "SAL n=29", "45d 3D", "#d62728", "3d"),
     ("SAL29-loglaw-45d", "+ log-law", "45d 3D", "#d62728", "3d"),
     ("SAL29-loglaw-dt600-45d", "+ &Delta;t=600", "45d 3D", "#9467bd", "3d"),
@@ -61,6 +60,7 @@ COLUMNS = [
     ("JSL-drag-66d", "+ JSL drag", "45d 3D", "#e377c2", "3d"),
     ("JSL-bandpass-66d", "+ bandpass", "45d 3D", "#e377c2", "3d"),
     ("JSL-rerun-66d", "+ JSL rerun", "45d 3D", "#8c564b", "3d"),
+    ("JSL-SYNBATH-n50-66d", "+ SYNBATH, n=50", "45d 3D", "#bcbd22", "3d"),
 ]
 
 
@@ -76,7 +76,7 @@ def build_panel(metrics, region, panel_id, active):
         '            <th>Con</th>',
     ]
     for key, label, sub, colour, group in COLUMNS:
-        cls = ' class="grp"' if key == "betaSAL-45d" else ""
+        cls = ' class="grp"' if key == "SAL29-45d" else ""
         head.append(
             f'            <th{cls}><span class="run-badge" style="background:{colour}">'
             f"</span>{label}<br><small>{sub}</small></th>"
@@ -95,7 +95,7 @@ def build_panel(metrics, region, panel_id, active):
             marks[lo] = "best"
             marks[hi] = "worst"
         for key, _, _, _, _ in COLUMNS:
-            classes = [c for c in (marks.get(key), "grp" if key == "betaSAL-45d" else None) if c]
+            classes = [c for c in (marks.get(key), "grp" if key == "SAL29-45d" else None) if c]
             attr = f' class="{" ".join(classes)}"' if classes else ""
             row.append(f"<td{attr}>{vals[key]:.3f}</td>")
         row.append("</tr>")
