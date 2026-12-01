@@ -342,15 +342,25 @@ def main():
                  100 * amax / 10, "RdBu_r", True)
         map_plot(glon, glat, dz, f"{c} complex difference |Z_RRS − Z_Icos30|/√2 [cm]", os.path.join(OUT_IMG, f"{c}_cplx_diff.png"),
                  100 * amax / 5, "Reds", False)
-        # high-pass residual of RRS on the 1/8 deg grid, decimated to the 0.25 deg plot grid
-        hp_full = np.abs(fields["RRSwISC6to18E3r5"][0] - fields["RRSwISC6to18E3r5"][1]) / np.sqrt(2) * 100
-        lon8 = GRID * (np.arange(hp_full.shape[1]) + 0.5)
-        lat8 = -90 + GRID * (np.arange(hp_full.shape[0]) + 0.5)
-        lon8 = np.where(lon8 > 180, lon8 - 360, lon8)
-        order = np.argsort(lon8)
-        hp_plot = np.ma.masked_invalid(hp_full[:, order])
-        map_plot(lon8[order], lat8, hp_plot, f"{c} small-scale SSH (high-pass, λ < 300 km), RRS6to18, deep ocean [cm]",
-                 os.path.join(OUT_IMG, f"{c}_highpass_rrs.png"), {"M2": 3.0, "S2": 1.0, "N2": 0.6, "K1": 1.0, "O1": 0.6}[c], "magma_r", False)
+        # high-pass residual on the 1/8 deg grid. The 30 km Icos30 cells leave empty
+        # 1/8 deg bins, so its map is averaged over 2x2 blocks (1/4 deg) to fill them.
+        hp_vmax = {"M2": 3.0, "S2": 1.0, "N2": 0.6, "K1": 1.0, "O1": 0.6}[c]
+        for name, tag, label, block in (("RRSwISC6to18E3r5", "rrs", "RRS6to18", 1),
+                                        ("IcoswISC30E3r5", "icos", "Icos30", 2)):
+            hp_c = fields[name][0] - fields[name][1]
+            if block > 1:
+                ny, nx = hp_c.shape
+                b = hp_c[: ny // block * block, : nx // block * block].reshape(ny // block, block, nx // block, block)
+                with np.errstate(invalid="ignore"):
+                    hp_c = np.nanmean(np.nanmean(b, axis=3), axis=1)
+            hp_full = np.abs(hp_c) / np.sqrt(2) * 100
+            lon8 = GRID * block * (np.arange(hp_full.shape[1]) + 0.5)
+            lat8 = -90 + GRID * block * (np.arange(hp_full.shape[0]) + 0.5)
+            lon8 = np.where(lon8 > 180, lon8 - 360, lon8)
+            order = np.argsort(lon8)
+            hp_plot = np.ma.masked_invalid(hp_full[:, order])
+            map_plot(lon8[order], lat8, hp_plot, f"{c} small-scale SSH (high-pass, λ < 300 km), {label}, deep ocean [cm]",
+                     os.path.join(OUT_IMG, f"{c}_highpass_{tag}.png"), hp_vmax, "magma_r", False)
 
     # ---- summary bar charts
     cs = T.CONSTITUENTS
