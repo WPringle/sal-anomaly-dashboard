@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MPAS-Ocean Tides &mdash; Tide Gauge Time Series</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .table-wrap { overflow-x: auto; }
+  .res-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  .res-table th, .res-table td {
+    padding: 0.38rem 0.6rem; text-align: right;
+    border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  .res-table th { color: var(--text-muted); font-weight: 500; }
+  .res-table th:first-child, .res-table td:first-child { text-align: left; font-weight: 600; }
+  .res-table tr:last-child td { border-bottom: none; }
+  .res-table .grp { border-left: 2px solid var(--border); }
+  .better { color: #198754; font-weight: 600; }
+  .worse  { color: #dc3545; font-weight: 600; }
+  .lr { color: #8c564b; } .hr { color: #ff7f0e; }
+  .caption { font-size: 0.82rem; color: var(--text-muted); margin-top: 0.75rem; line-height: 1.5; }
+  .findings { margin: 0.5rem 0 0 1.2rem; font-size: 0.92rem; line-height: 1.6; }
+  .findings li { margin-bottom: 0.35rem; }
+  figure { margin: 0; }
+  figure img, .plot-display img { max-width: 100%; height: auto; border-radius: 4px; }
+  .nav-row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .btn {
+    padding: 0.28rem 0.75rem; font-size: 0.84rem; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: var(--bg); color: var(--text-muted);
+  }
+  .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .plot-display {
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 1rem; text-align: center; min-height: 400px;
+    display: flex; align-items: center; justify-content: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MPAS-Ocean <span>3D Baroclinic Tidal Validation</span></h1>
+  <nav>
+    <a href="index.html">About</a>
+    <a href="tpxo.html">TPXO9 Validation</a>
+    <a href="resolution.html">Resolution Analysis</a>
+    <a href="stations.html" class="active">Tide Gauges</a>
+  </nav>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>Hourly sea level at tide gauges</h2>
+    <p>
+      The <span class="hr"><b>RRSwISC6to18E3r5</b></span> JSL run (6&ndash;18 km, 66 days, the run on the
+      <a href="tpxo.html">TPXO9</a> and <a href="resolution.html">resolution</a> pages) wrote hourly output at the
+      550 SurgeMIP/GESLA gauge locations. Model sea level is the water-column thickness minus the bottom
+      depth at each gauge&rsquo;s cell, over model days 30&ndash;66 (864 hours;
+      the first 30 days were lost when the run was restarted after the I/O hang). It is compared with the
+      <b>TPXO9-atlas prediction</b> at the nearest TPXO9 ocean point, built from the five forced constituents
+      (M2, S2, N2, K1, O1) with the model&rsquo;s own frequencies, nodal factors and phase convention, so the
+      curves line up exactly when the model&rsquo;s tides do. The <span class="lr"><b>IcoswISC30E3r5</b></span>
+      run (30 km) wrote no gauge output; its curve is rebuilt from its harmonics at the nearest cell.
+    </p>
+    <ul class="findings">
+      <li><b>The 6&ndash;18 km mesh is closer to TPXO9 at 83% of the gauges</b>: median
+        tidal RMS difference 4.9 cm against 7.6 cm for the 30 km mesh.</li>
+      <li><b>The biggest gains are where the coast shapes the tide</b>: Anchorage (Cook Inlet), Brest, Hong Kong,
+        Mombasa and the US East and Gulf coasts.</li>
+      <li><b>The macrotidal basins are not fixed, and some get worse</b>, all resonant basins that neither mesh
+        resolves. At Saint-Malo the 6&ndash;18 km run overshoots M2 (4.50 m against TPXO9&rsquo;s 3.68 m; the 30 km
+        run has 3.73 m); at Darwin it is low and 21&deg; late (30 km: 10&deg; late). At Puerto Montt (Gulf of Ancud)
+        both meshes roughly double the M2 amplitude (4.0 and 4.3 m against 2.0 m).</li>
+      <li>The model curve also carries the <b>non-tidal signal</b> from the JRA atmospheric forcing (surges,
+        e.g. Brest days 37&ndash;44) and shallow-water overtides, shown in green in each figure.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>All gauges</h2>
+    <figure><img src="img/stations/station_map.png" alt="map of RMS difference RRS minus Icos30"></figure>
+    <p class="caption">Difference between the two meshes&rsquo; tidal RMS error against TPXO9 at each gauge
+      (tide only: the RRS curve is its own five-constituent fit). Blue: the 6&ndash;18 km mesh is closer.
+      Circled: the gauges plotted below.</p>
+  </div>
+
+  <div class="card">
+    <h2>Selected gauges</h2>
+    <div class="nav-row" id="stn-nav">
+      <button class="btn active" data-png="img/stations/San_Francisco_CA.png">San Francisco CA</button>
+      <button class="btn" data-png="img/stations/Honolulu_Hawaii.png">Honolulu Hawaii</button>
+      <button class="btn" data-png="img/stations/Anchorage.png">Anchorage</button>
+      <button class="btn" data-png="img/stations/Eastport_ME.png">Eastport ME</button>
+      <button class="btn" data-png="img/stations/Galveston_Pier_21.png">Galveston Pier 21</button>
+      <button class="btn" data-png="img/stations/Brest.png">Brest</button>
+      <button class="btn" data-png="img/stations/Saint_Malo.png">Saint Malo</button>
+      <button class="btn" data-png="img/stations/Reykjavik.png">Reykjavik</button>
+      <button class="btn" data-png="img/stations/Hong_Kong.png">Hong Kong</button>
+      <button class="btn" data-png="img/stations/Darwin.png">Darwin</button>
+      <button class="btn" data-png="img/stations/Sydney_Port_Jackson.png">Sydney Port Jackson</button>
+      <button class="btn" data-png="img/stations/Puerto_Montt.png">Puerto Montt</button>
+      <button class="btn" data-png="img/stations/Mombasa.png">Mombasa</button>
+    </div>
+    <div class="plot-display"><img id="stn-img" src="img/stations/San_Francisco_CA.png" alt="gauge time series"></div>
+    <p class="caption">Top: model output (orange) and TPXO9 prediction (black) over the whole record; the grey band
+      is enlarged in the middle panel, which adds the 30 km run rebuilt from its harmonics (dashed).
+      Bottom: model minus TPXO9 (blue) and the model&rsquo;s non-tidal residual, i.e. the output minus its own
+      five-constituent fit (green). RMS values in the title compare tides only.</p>
+  </div>
+
+  <div class="card">
+    <h2>Gauge statistics</h2>
+    <div class="table-wrap">
+      <table class="res-table">
+        <thead><tr><th>Gauge</th><th>TPXO9 range [m]</th>
+          <th class="grp hr">RMS RRS [cm]</th><th class="lr">RMS Icos30 [cm]</th>
+          <th class="grp">M2 amp TPXO9 [cm]</th><th class="hr">RRS</th><th class="lr">Icos30</th>
+          <th class="grp hr">M2 &Delta;G RRS [&deg;]</th><th class="lr">Icos30</th>
+          <th class="grp">non-tidal RMS [cm]</th></tr></thead>
+        <tbody>
+          <tr><td>San Francisco CA</td><td>2.3</td><td class="grp" class="worse">7.7</td><td>6.8</td><td class="grp">53</td><td>53</td><td>58</td><td class="grp">-11</td><td>-6</td><td class="grp">8.4</td></tr>
+          <tr><td>Honolulu Hawaii</td><td>0.8</td><td class="grp" class="better">2.7</td><td>4.5</td><td class="grp">16</td><td>14</td><td>13</td><td class="grp">-9</td><td>+19</td><td class="grp">3.6</td></tr>
+          <tr><td>Anchorage</td><td>10.3</td><td class="grp" class="better">63.7</td><td>341.6</td><td class="grp">335</td><td>304</td><td>132</td><td class="grp">+13</td><td>-166</td><td class="grp">49.2</td></tr>
+          <tr><td>Eastport ME</td><td>7.6</td><td class="grp" class="better">34.0</td><td>50.2</td><td class="grp">271</td><td>305</td><td>284</td><td class="grp">+6</td><td>+14</td><td class="grp">19.8</td></tr>
+          <tr><td>Galveston Pier 21</td><td>0.7</td><td class="grp" class="better">7.4</td><td>12.5</td><td class="grp">11</td><td>19</td><td>25</td><td class="grp">-5</td><td>+13</td><td class="grp">12.7</td></tr>
+          <tr><td>Brest</td><td>6.2</td><td class="grp" class="better">9.4</td><td>34.4</td><td class="grp">193</td><td>198</td><td>205</td><td class="grp">-4</td><td>+12</td><td class="grp">17.9</td></tr>
+          <tr><td>Saint Malo</td><td>11.8</td><td class="grp" class="worse">95.5</td><td>65.0</td><td class="grp">368</td><td>450</td><td>373</td><td class="grp">+14</td><td>+13</td><td class="grp">44.9</td></tr>
+          <tr><td>Reykjavik</td><td>4.4</td><td class="grp" class="better">7.8</td><td>13.7</td><td class="grp">135</td><td>126</td><td>127</td><td class="grp">-3</td><td>+6</td><td class="grp">14.8</td></tr>
+          <tr><td>Hong Kong</td><td>2.0</td><td class="grp" class="better">5.2</td><td>17.3</td><td class="grp">37</td><td>35</td><td>37</td><td class="grp">+3</td><td>+32</td><td class="grp">8.5</td></tr>
+          <tr><td>Darwin</td><td>7.0</td><td class="grp" class="worse">56.7</td><td>37.7</td><td class="grp">185</td><td>151</td><td>154</td><td class="grp">+21</td><td>+10</td><td class="grp">22.6</td></tr>
+          <tr><td>Sydney Port Jackson</td><td>1.8</td><td class="grp" class="better">4.8</td><td>9.4</td><td class="grp">49</td><td>54</td><td>59</td><td class="grp">+4</td><td>+7</td><td class="grp">5.2</td></tr>
+          <tr><td>Puerto Montt</td><td>7.0</td><td class="grp" class="worse">258.0</td><td>201.8</td><td class="grp">200</td><td>402</td><td>433</td><td class="grp">+61</td><td>+24</td><td class="grp">23.4</td></tr>
+          <tr><td>Mombasa</td><td>3.6</td><td class="grp" class="better">9.8</td><td>24.6</td><td class="grp">102</td><td>99</td><td>97</td><td class="grp">+7</td><td>+18</td><td class="grp">1.8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">RMS: tidal (five-constituent) curve minus the TPXO9 prediction over the record. M2 amplitude
+      and phase-lag difference from TPXO9 (positive = model late); RRS values from a least-squares fit of the gauge
+      record, Icos30 from its harmonic analysis at the nearest cell. Green/red: RRS more than 10% better/worse than
+      Icos30. Generated by <code>tools/make_station_plots.py</code> and <code>tools/make_station_page.py</code>
+      (all 550 gauges in <code>tools/station_metrics.json</code>).</p>
+  </div>
+
+</div>
+
+<script>
+  document.querySelectorAll('#stn-nav .btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#stn-nav .btn').forEach(function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      document.getElementById('stn-img').src = b.getAttribute('data-png');
+    });
+  });
+</script>
+
+</body>
+</html>
