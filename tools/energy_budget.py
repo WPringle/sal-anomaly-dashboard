@@ -29,8 +29,10 @@ drag dissipation rather than split it by constituent.
 
 MESH.nc needs cellsOnEdge, dcEdge, dvEdge, areaCell, bottomDepth, latCell,
 lonCell; --ssh-mean gives a file whose ssh (or, in a restart, summed
-layerThickness) is used for the water-column thickness. It matters under ice
-shelves; without it H = bottomDepth.
+layerThickness) is used for the water-column thickness. Given a restart, the
+transport through each edge uses MPAS's own edge thickness (levels wet in both
+cells, see edge_thickness), which matters wherever the depth steps; without it
+H = bottomDepth and the edge value is the two-cell mean.
 """
 
 import argparse
@@ -68,17 +70,41 @@ def load(harm_path, mesh_path, ssh_path=None):
         "lat": np.degrees(m.latCell.values), "lon": np.degrees(m.lonCell.values) % 360,
     }
     H = mesh["depth"].copy()
+    nc = mesh["area"].size
+    c1, c2 = mesh["coe"][:, 0], mesh["coe"][:, 1]
+    mesh["interior"] = (c1 >= 0) & (c2 >= 0) & (c1 < nc) & (c2 < nc)
     if ssh_path:
         with xr.open_dataset(ssh_path, decode_times=False) as s:
             if "ssh" in s:
                 H = H + sq(s.ssh)
             else:  # restarts carry layerThickness, not ssh
-                H = sq(s.layerThickness).sum(axis=-1)
+                lt = sq(s.layerThickness)
+                H = lt.sum(axis=-1)
+                if "minLevelCell" in s and "maxLevelCell" in s:
+                    mesh["He"] = edge_thickness(lt, sq(s.minLevelCell), sq(s.maxLevelCell), c1, c2, mesh["interior"])
     mesh["H"] = np.maximum(H, 0.0)
-    nc = mesh["area"].size
-    c1, c2 = mesh["coe"][:, 0], mesh["coe"][:, 1]
-    mesh["interior"] = (c1 >= 0) & (c2 >= 0) & (c1 < nc) & (c2 < nc)
     return mesh, h
+
+
+def edge_thickness(lt, kmin, kmax, c1, c2, ok):
+    """Water-column thickness through each edge as MPAS transports it: the sum of
+    the two-cell mean layer thickness over the levels where both cells are wet,
+    minLevelEdgeBot = max(minLevelCell) to maxLevelEdgeTop = min(maxLevelCell)
+    (as in the split-explicit barotropic thickness flux). The mean of the two
+    cells' column thicknesses instead overstates the transport wherever the
+    depth steps, e.g. 1600 m instead of ~200 m between a 3000 m and a 200 m cell,
+    which inflates the energy flux across slopes and shelf breaks."""
+    ne = c1.size
+    a, b = np.where(ok, c1, 0), np.where(ok, c2, 0)
+    lo = np.maximum(kmin[a], kmin[b]) - 1          # 0-based, inclusive
+    hi = np.minimum(kmax[a], kmax[b]) - 1
+    k = np.arange(lt.shape[1])[None, :]
+    wet = (k >= lo[:, None]) & (k <= hi[:, None])
+    He = np.zeros(ne)
+    for s0 in range(0, ne, 500000):                 # chunks keep memory modest on large meshes
+        sl = slice(s0, min(s0 + 500000, ne))
+        He[sl] = np.sum(np.where(wet[sl], 0.5 * (lt[a[sl]] + lt[b[sl]]), 0.0), axis=1)
+    return np.where(ok, He, 0.0)
 
 
 def edges_to_cells(e_val, mesh):
@@ -125,7 +151,7 @@ def budget(mesh, h, c, k):
     etaF = cplx(pick("tidalForcingAmplitude"), pick("tidalForcingPhase"))
     pbc = cplx(pick("baroclinicBottomPressureAmplitude"), pick("baroclinicBottomPressurePhase"))
 
-    He = 0.5 * (mesh["H"][c1] + mesh["H"][c2])
+    He = mesh["He"] if "He" in mesh else 0.5 * (mesh["H"][c1] + mesh["H"][c2])
     eta_e = 0.5 * (eta[c1] + eta[c2])
     U = He * u
     P = np.where(ok, RHO * G * mean_prod(U, eta_e), 0.0)                       # W/m

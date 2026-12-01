@@ -155,8 +155,8 @@ def main():
             "Icos30 cells; sampled onto the RRS cells it gives the same totals to 0.001 TW, so the differences are the "
             "models, not the meshes. Green/red: the 6&ndash;18 km run is closer to/further from TPXO9 than the 30 km run "
             "by more than 2%. This is where energy enters, not where it is dissipated &mdash; nearly all of it enters "
-            "over deep water on both meshes. Mapping the dissipation itself needs the barotropic velocity harmonics "
-            "planned for the next runs.",
+            "over deep water on both meshes. Where it is dissipated needs the transport harmonics of the new runs: "
+            "see the dissipation-vs-depth card below.",
             [("img/analysis/work_TW.png", "global tidal work")],
         ),
         card(
@@ -182,7 +182,9 @@ def main():
             "The large-scale part is compared with TPXO9 filtered the same way; the small-scale part is the "
             "residual, and holds the mode-1 internal tide. TPXO9 contains little internal tide, so its small scales "
             "are not a target; the correlation shows how much of the RRS small-scale signal is shared with it. The "
-            "Icos30 small-scale RMS is mostly short-scale barotropic structure near steep topography, not internal tide. "
+            "Icos30 small-scale signal also shows internal-tide beams from the main generation sites (see the maps), "
+            "but weaker and shorter-reaching than on the 6&ndash;18 km mesh, which at ~30 km (5 cells per mode-1 M2 "
+            "wavelength) it only marginally resolves. "
             "Evaluated only where all three fields have data on the 1/8&deg; grid.",
         ),
     ]

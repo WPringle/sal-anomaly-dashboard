@@ -81,9 +81,10 @@
         300 km, the deep-ocean M2 error halves (4.60 &rarr; 2.29 cm). Errors fall in every depth bin, by the
         most in deep water (&minus;47% below 3000 m), and the difference map shows basin-scale changes alongside
         large shelf changes &mdash; consistent with shelf dissipation and resonance controlling the remote tide.</li>
-      <li><b>The finer mesh begins to resolve internal tides.</b> Its small-scale SSH (M2 high-pass RMS
-        0.69 cm vs 0.19 cm in TPXO9) shows radiating beams from Hawaii, Luzon Strait, the Mascarene Ridge and
-        French Polynesia.</li>
+      <li><b>The finer mesh resolves more of the internal tide.</b> Both meshes show radiating beams in the
+        small-scale SSH from Hawaii, Luzon Strait, the Mascarene Ridge and French Polynesia, but on the 6&ndash;18 km
+        mesh they are stronger and reach further across the basins (M2 high-pass RMS 0.69 cm vs 0.44 cm on Icos30,
+        0.19 cm in TPXO9).</li>
       <li><b>The diurnals improve only offshore.</b> On shelves (20&ndash;200 m) K1 and O1 get slightly
         worse, and O1 dissipates ~6% too much on both meshes &mdash; pointing to bottom friction rather than
         resolution.</li>
@@ -111,7 +112,7 @@
         </tbody>
       </table>
     </div>
-    <p class="caption">Work done by the tidal force, W = &frac12;&rho;g&omega;(1+k&minus;h) &int; E A sin(G &minus; G<sub>eq</sub>) dA, which in a periodic steady state equals the global dissipation and needs only the elevation harmonics (A, G) and the equilibrium tide (E, G<sub>eq</sub> = &minus;n&lambda;). Self-attraction and loading are left out (no net work under the scalar approximation; a few percent in full). TPXO9 is sampled onto the Icos30 cells; sampled onto the RRS cells it gives the same totals to 0.001 TW, so the differences are the models, not the meshes. Green/red: the 6&ndash;18 km run is closer to/further from TPXO9 than the 30 km run by more than 2%. This is where energy enters, not where it is dissipated &mdash; nearly all of it enters over deep water on both meshes. Mapping the dissipation itself needs the barotropic velocity harmonics planned for the next runs.</p>
+    <p class="caption">Work done by the tidal force, W = &frac12;&rho;g&omega;(1+k&minus;h) &int; E A sin(G &minus; G<sub>eq</sub>) dA, which in a periodic steady state equals the global dissipation and needs only the elevation harmonics (A, G) and the equilibrium tide (E, G<sub>eq</sub> = &minus;n&lambda;). Self-attraction and loading are left out (no net work under the scalar approximation; a few percent in full). TPXO9 is sampled onto the Icos30 cells; sampled onto the RRS cells it gives the same totals to 0.001 TW, so the differences are the models, not the meshes. Green/red: the 6&ndash;18 km run is closer to/further from TPXO9 than the 30 km run by more than 2%. This is where energy enters, not where it is dissipated &mdash; nearly all of it enters over deep water on both meshes. Where it is dissipated needs the transport harmonics of the new runs: see the dissipation-vs-depth card below.</p>
     <div class="fig-row" style="margin-top:1rem;">
       <figure><img src="img/analysis/work_TW.png" alt="global tidal work"></figure>
     </div>
@@ -172,9 +173,57 @@
         </tbody>
       </table>
     </div>
-    <p class="caption">Deep ocean only (depth &ge; 1000 m, |lat| &lt; 66&deg;). The complex SSH of each field is bin-averaged onto a 1/8&deg; grid and split with a spherical-Gaussian low-pass (&sigma; = 56 km, half-power wavelength 300 km). The large-scale part is compared with TPXO9 filtered the same way; the small-scale part is the residual, and holds the mode-1 internal tide. TPXO9 contains little internal tide, so its small scales are not a target; the correlation shows how much of the RRS small-scale signal is shared with it. The Icos30 small-scale RMS is mostly short-scale barotropic structure near steep topography, not internal tide. Evaluated only where all three fields have data on the 1/8&deg; grid.</p>
+    <p class="caption">Deep ocean only (depth &ge; 1000 m, |lat| &lt; 66&deg;). The complex SSH of each field is bin-averaged onto a 1/8&deg; grid and split with a spherical-Gaussian low-pass (&sigma; = 56 km, half-power wavelength 300 km). The large-scale part is compared with TPXO9 filtered the same way; the small-scale part is the residual, and holds the mode-1 internal tide. TPXO9 contains little internal tide, so its small scales are not a target; the correlation shows how much of the RRS small-scale signal is shared with it. The Icos30 small-scale signal also shows internal-tide beams from the main generation sites (see the maps), but weaker and shorter-reaching than on the 6&ndash;18 km mesh, which at ~30 km (5 cells per mode-1 M2 wavelength) it only marginally resolves. Evaluated only where all three fields have data on the 1/8&deg; grid.</p>
   </div>
   <!-- RESOLUTION-TABLES:END -->
+
+  <!-- DISSIPATION-DEPTH: regenerate figures with tools/tpxo_dissipation.py, tools/energy_budget.py, tools/make_dissipation_depth.py -->
+  <div class="card">
+    <h2>Where the tide is dissipated: dissipation vs depth</h2>
+    <p>
+      Local dissipation needs the energy flux as well as the work, D = W &minus; &nabla;&middot;P with P = &rho;g&lt;U&eta;&gt;,
+      so it needs the barotropic transport harmonics that the new 205-day runs save (all 8 constituents, harmonics over
+      days 20&ndash;203, <code>config_AM_harmonicAnalysis_energy_budget</code>). The benchmark is TPXO9-atlas, whose transports
+      give the same budget on its 1/30&deg; grid (after Egbert &amp; Ray 2001). Dissipation is summed in equal 100 m depth
+      bins, after Pringle et al. (2018, Fig. 11). <span class="hr"><b>The RRS 6&ndash;18 km run (R2) is still running; its
+      line is added when it finishes.</b></span>
+    </p>
+    <div class="table-wrap">
+      <table class="res-table">
+        <thead><tr><th>M2 [TW]</th><th>total</th><th class="grp">shelf &lt; 1000 m</th><th>deep &ge; 1000 m</th></tr></thead>
+        <tbody>
+          <tr><td>TPXO9</td><td>2.41</td><td class="grp">1.46</td><td>0.95</td></tr>
+          <tr><td class="lr">Icos30 (R1)</td><td>1.88</td><td class="grp">1.45</td><td class="worse">0.43</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="findings">
+      <li><b>On the 30 km mesh the shelves dissipate the right amount of M2</b> (1.45 vs 1.46 TW) <b>but the
+        deep ocean only about half</b> (0.43 vs 0.95 TW), short across 2000&ndash;4500 m. The diurnals
+        go the other way, slightly too much dissipation below 2000 m.</li>
+      <li><b>In the deep ocean the dissipation follows the JSL internal-tide drag</b>; resolved conversion is small at 30 km
+        (all constituents: 0.13 TW). Bottom drag dominates shallower than ~500 m. Drag losses
+        (all frequencies): bottom 1.41 TW, JSL 0.48 TW, ice-shelf top 0.01 TW, against
+        2.81 TW of tidal dissipation; the remainder is horizontal viscosity and numerical loss.</li>
+      <li><b>The model&rsquo;s self-attraction and loading term removes about 0.36 TW of M2</b> before it reaches dissipation:
+        the work of the equilibrium tide alone is 2.24 TW, as from the elevations, but with the model&rsquo;s SAL included it
+        is 1.88 TW. The cause is still to be investigated.</li>
+    </ul>
+    <div class="fig-row" style="margin-top:1rem;">
+      <figure><img src="img/analysis/dissipation_depth.png" alt="dissipation vs depth, M2 and K1+O1"></figure>
+    </div>
+    <p class="caption">Tidal dissipation D = W &minus; &nabla;&middot;P per 100 m depth bin (log scale; bins with net D &le; 0 are left as
+      gaps). TPXO9: work by the equilibrium tide with scalar SAL (&beta; = 0.09), on its own C grid, binned by GEBCO 2022 depth;
+      its work from transports matches the elevation-only estimate (M2 2.41 vs 2.40 TW). Model: the work uses the forcing the
+      model applies (tidal potential plus its full SAL), the flux uses the transport through each edge as MPAS computes it,
+      binned by the model&rsquo;s bottom depth. Totals in the legend.</p>
+    <div class="fig-row" style="margin-top:1rem;">
+      <figure><img src="img/analysis/dissipation_depth_components.png" alt="Icos30 dissipation components vs depth"></figure>
+    </div>
+    <p class="caption">Icos30 (R1): tidal dissipation summed over the 8 constituents against the time-mean drag energy losses,
+      diagnosed in the model each sample, and the resolved conversion to internal tides C = &lt;p&prime;<sub>b</sub> w<sub>b</sub>&gt;.
+      The drag losses include all frequencies and the mean flow, so they bound rather than split the tidal part.</p>
+  </div>
 
   <div class="card">
     <h2>Maps</h2>
@@ -182,6 +231,7 @@
       <button class="btn active" data-view="cplx_diff">Complex difference RRS &minus; Icos30</button>
       <button class="btn" data-view="amp_diff">Amplitude difference RRS &minus; Icos30</button>
       <button class="btn" data-view="highpass_rrs">Small-scale SSH (RRS high-pass)</button>
+      <button class="btn" data-view="highpass_icos">Small-scale SSH (Icos30 high-pass)</button>
     </div>
     <div class="nav-row" id="const-nav">
       <button class="btn mono active" data-c="M2">M2</button>
@@ -209,7 +259,11 @@
       'the complex SSH bin-averaged to 1/8&deg; minus its spherical-Gaussian low-pass (&sigma; = 56 km, half-power ' +
       'wavelength 300 km). Mode-1 internal tides (wavelength 100&ndash;200 km) end up here; the barotropic tide ' +
       '(&gt; 1000 km) does not. The radiating beams are the surface signature of the model&rsquo;s own internal tide. ' +
-      'Shelves are excluded because there the barotropic tide itself has short scales.'
+      'Shelves are excluded because there the barotropic tide itself has short scales.',
+    'highpass_icos': 'Small-scale part of the Icos30 tide, computed exactly as for RRS (same mask, filter and colour scale), ' +
+      'in cm. The 30 km cells leave empty 1/8&deg; bins, so the map is averaged over 2&times;2 blocks (1/4&deg;); the ' +
+      'dotted rings at high southern latitudes are bins the coarse cells still miss. The same beams appear as on the ' +
+      '6&ndash;18 km mesh, weaker and decaying closer to their sources (M2 RMS 0.44 vs 0.69 cm).'
   };
   function update() {
     document.getElementById('map-img').src = 'img/analysis/' + con + '_' + view + '.png';
