@@ -12,8 +12,9 @@ Reference        TPXO9-atlas v5 at the nearest TPXO ocean point to the model cel
                  and phase convention (parsed from ocn.log), so the curves are in phase
                  exactly when the model's Greenwich phases match TPXO9:
                      eta(t) = sum_c f_c A_c cos(w_c t + u_c - G_c),  t = s since model start.
-Icos30           the 30 km JSL run (JSL-rerun-66d) wrote no station output; its curve is
-                 rebuilt the same way from its own harmonics at the nearest Icos30 cell.
+Icos30           the 30 km R1 run (205-day cold start, same forcing and start date) wrote the
+                 same hourly station output; it is processed identically and compared over the
+                 same days as the RRS record.
 
 Only the five forced constituents (M2 S2 N2 K1 O1) are predicted. The model curve also
 holds the non-tidal signal from the JRA forcing and the model's own drift, so "model -
@@ -38,7 +39,7 @@ import numpy as np
 import xarray as xr
 from scipy.spatial import cKDTree
 
-from make_tpxo_plots import RUNS, TPXO_DIR, MESH as ICOS_MESH
+from make_tpxo_plots import TPXO_DIR, MESH as ICOS_MESH
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = os.path.join(REPO, "img", "stations")
@@ -47,6 +48,9 @@ RUN = "/pscratch/sd/w/wpringle/e3sm_scratch/pm-cpu/RRSwISC6to18E3r5_JSL/run"
 RRS_MESH = "/global/cfs/cdirs/e3sm/inputdata/ocn/mpas-o/RRSwISC6to18E3r5/mpaso.RRSwISC6to18E3r5.20250205.nc"
 OCN_LOG = f"{RUN}/ocn.log.62051766.261126-134608.gz"
 STNLIST = f"{CASE}/inputdata/SurgeMIP_GESLA_stnlist.csv"
+ICOS_RUN = "/pscratch/sd/w/wpringle/e3sm_scratch/pm-cpu/IcoswISC30E3r5_JSL_R1/run"
+ICOS_LOG = sorted(glob.glob(f"{ICOS_RUN}/ocn.log.*"))[-1]
+CONS8 = ["M2", "S2", "N2", "K2", "K1", "O1", "P1", "Q1"]
 
 CONS = ["M2", "S2", "N2", "K1", "O1"]
 
@@ -83,10 +87,10 @@ def xtime_to_seconds(xt):
     return np.array(out, dtype=np.float64)
 
 
-def load_model():
-    files = sorted(glob.glob(f"{RUN}/RRSwISC6to18E3r5_JSL.mpaso.hist.am.pointwiseStats.0001-0[123]-01.nc"))
+def load_stations(files, mesh_path):
+    """Hourly sea level eta = sum_k h_k - bottomDepth at each station cell."""
     t, eta = [], []
-    with xr.open_dataset(RRS_MESH, decode_times=False) as m:
+    with xr.open_dataset(mesh_path, decode_times=False) as m:
         bdep = np.squeeze(m.bottomDepth.values)
     gid = None
     for f in files:
@@ -100,8 +104,34 @@ def load_model():
             t.append(xtime_to_seconds(xt))
     t = np.concatenate(t)
     eta = np.concatenate(eta)
-    t, idx = np.unique(t, return_index=True)   # the March file repeats nothing, but be safe
+    t, idx = np.unique(t, return_index=True)
     return t, eta[idx], gid
+
+
+def load_model():
+    files = sorted(glob.glob(f"{RUN}/RRSwISC6to18E3r5_JSL.mpaso.hist.am.pointwiseStats.0001-0[123]-01.nc"))
+    return load_stations(files, RRS_MESH)
+
+
+def load_ssh_stations(files):
+    """Station sea level straight from the pointwiseStats `ssh` field (slim station stream)."""
+    t, eta = [], []
+    gid = None
+    for f in files:
+        with xr.open_dataset(f, decode_times=False) as d:
+            t.append(xtime_to_seconds(d.xtime.values.astype("S64")))
+            eta.append(d.sshPointStats.values.astype(np.float64))
+            gid = d.pointCellGlobalID.values - 1
+    t = np.concatenate(t)
+    eta = np.concatenate(eta)
+    t, idx = np.unique(t, return_index=True)
+    return t, eta[idx], gid
+
+
+def load_icos():
+    """R1's full record (205 days, same start date and forcing as the RRS run), every 30 min."""
+    files = sorted(glob.glob(f"{ICOS_RUN}/IcoswISC30E3r5_JSL_R1.mpaso.hist.am.pointwiseStats.0001-0[1-7]-01.nc"))
+    return load_ssh_stations(files)
 
 
 def tpxo_at(lon, lat):
@@ -127,17 +157,6 @@ def tpxo_at(lon, lat):
     return out, dist_km
 
 
-def icos_at(lon, lat):
-    with xr.open_dataset(ICOS_MESH, decode_times=False) as m:
-        lc, la = np.degrees(m.lonCell.values), np.degrees(m.latCell.values)
-    xyz = lambda lo, lt: np.c_[np.cos(np.radians(lt)) * np.cos(np.radians(lo)),
-                               np.cos(np.radians(lt)) * np.sin(np.radians(lo)), np.sin(np.radians(lt))]
-    dist, k = cKDTree(xyz(lc, la)).query(xyz(lon, lat))
-    with xr.open_dataset(RUNS["JSL-rerun-66d"][0], decode_times=False) as h:
-        out = {c: (np.squeeze(h[f"{c}Amplitude"].values)[k], np.squeeze(h[f"{c}Phase"].values)[k]) for c in CONS}
-    return out, dist * 6371.0
-
-
 def predict(t, harm, nodal, i):
     eta = np.zeros_like(t)
     for c in CONS:
@@ -147,20 +166,31 @@ def predict(t, harm, nodal, i):
     return eta - eta.mean()
 
 
-def fit(t, y, nodal):
-    """Least-squares five-constituent fit with a mean term; returns amp, phase, fitted curve."""
+def fit(t, y, nodal, cons=None, t_eval=None, eval_cons=None):
+    """Least-squares fit of `cons` (default the five) plus a mean; returns amp, phase and the
+    fitted curve. With t_eval/eval_cons the curve is the sum of only `eval_cons` (no mean)
+    evaluated at t_eval, so a long record fitted with more constituents can be reduced to the
+    tide of the constituents another run contains."""
+    cons = cons or CONS
     cols = [np.ones_like(t)]
-    for c in CONS:
+    for c in cons:
         w = nodal[c][0]
         cols += [np.cos(w * t), np.sin(w * t)]
     B = np.array(cols).T
     coef, *_ = np.linalg.lstsq(B, y, rcond=None)
     out = {}
-    for j, c in enumerate(CONS):
+    for j, c in enumerate(cons):
         a, b = coef[1 + 2 * j], coef[2 + 2 * j]
         w, f, u = nodal[c]
         out[c] = (np.hypot(a, b) / f, (np.degrees(np.arctan2(b, a) + u)) % 360.0)
-    return out, B @ coef
+    if t_eval is None:
+        return out, B @ coef
+    curve = np.zeros_like(t_eval)
+    for j, c in enumerate(cons):
+        if c in (eval_cons or cons):
+            w = nodal[c][0]
+            curve += coef[1 + 2 * j] * np.cos(w * t_eval) + coef[2 + 2 * j] * np.sin(w * t_eval)
+    return out, curve
 
 
 def cdiff(a1, g1, a2, g2):
@@ -179,7 +209,17 @@ def main():
     slon = np.array([float(r["LONGITUDE"]) for r in rows]) % 360
     slat = np.array([float(r["LATITUDE"]) for r in rows])
     tp, tp_km = tpxo_at(mlon, mlat)
-    ic, ic_km = icos_at(slon, slat)
+    t_ic, eta_full, igid = load_icos()
+    nodal_ic = parse_log(ICOS_LOG)
+    pos = np.searchsorted(t_ic, t)
+    assert np.all(t_ic[np.clip(pos, 0, t_ic.size - 1)] == t), "Icos30 record does not cover the RRS hours"
+    eta_ic = eta_full[pos]
+    win = (t_ic / 86400.0 >= 20.0) & (t_ic / 86400.0 <= 203.0)   # R1 harmonic window, 183 d
+    with xr.open_dataset(ICOS_MESH, decode_times=False) as m:
+        ilon, ilat = np.degrees(m.lonCell.values[igid]) % 360, np.degrees(m.latCell.values[igid])
+    xyz = lambda lo, la: np.c_[np.cos(np.radians(la)) * np.cos(np.radians(lo)),
+                               np.cos(np.radians(la)) * np.sin(np.radians(lo)), np.sin(np.radians(la))]
+    ic_km = 6371.0 * np.linalg.norm(xyz(ilon, ilat) - xyz(slon, slat), axis=1)
     days = t / 86400.0
     print(f"{eta.shape[1]} stations, {t.size} hourly samples, days {days[0]:.2f}-{days[-1]:.2f}")
 
@@ -190,19 +230,25 @@ def main():
         if not np.all(np.isfinite(y)):
             continue
         mh, mfit = fit(t, y, nodal)
+        yi = eta_ic[:, i] - eta_ic[:, i].mean()
+        # R1 forces 8 constituents, the RRS run 5. Fit all 8 over R1's 183-day window (where K2/S2 and
+        # P1/K1 separate) and keep the five shared constituents, evaluated over the RRS days.
+        ih, itide = fit(t_ic[win], eta_full[win, i] - eta_full[win, i].mean(), nodal_ic,
+                        cons=CONS8, t_eval=t, eval_cons=CONS)
+        ifit = itide + (yi - itide).mean()   # tide + mean of the rest, so y - ifit is the non-tidal part
         ref = predict(t, tp, nodal, i)
-        ico = predict(t, ic, nodal, i)
         tide = mfit - mfit.mean()
         allstats.append({
             "name": names[i], "lat": float(slat[i]), "lon": float(slon[i]),
             "tpxo_dist_km": float(tp_km[i]), "icos_dist_km": float(ic_km[i]),
             "rms_tide_rrs_vs_tpxo_cm": float(100 * np.sqrt(np.mean((tide - ref) ** 2))),
-            "rms_tide_icos_vs_tpxo_cm": float(100 * np.sqrt(np.mean((ico - ref) ** 2))),
+            "rms_tide_icos_vs_tpxo_cm": float(100 * np.sqrt(np.mean((itide - ref) ** 2))),
             "rms_nontidal_cm": float(100 * np.sqrt(np.mean((y - mfit) ** 2))),
+            "rms_nontidal_icos_cm": float(100 * np.sqrt(np.mean((yi - itide - (yi - itide).mean()) ** 2))),
             "tpxo_range_cm": float(100 * (ref.max() - ref.min())),
             **{f"{c}_{k}": float(v) for c in CONS for k, v in
                (("amp_rrs", mh[c][0]), ("pha_rrs", mh[c][1]), ("amp_tpxo", tp[c][0][i]),
-                ("pha_tpxo", tp[c][1][i]), ("amp_icos", ic[c][0][i]), ("pha_icos", ic[c][1][i]))},
+                ("pha_tpxo", tp[c][1][i]), ("amp_icos", ih[c][0]), ("pha_icos", ih[c][1]))},
         })
     by = {s["name"]: s for s in allstats}
 
@@ -215,20 +261,21 @@ def main():
         y = eta[:, i] - eta[:, i].mean()
         _, mfit = fit(t, y, nodal)
         ref = predict(t, tp, nodal, i)
-        ico = predict(t, ic, nodal, i)
+        ico = eta_ic[:, i] - eta_ic[:, i].mean()
         fig, ax = plt.subplots(3, 1, figsize=(10, 7.2), dpi=100,
                                gridspec_kw={"height_ratios": [1.2, 1.2, 0.8]})
         ax[0].plot(days, ref, color=REF, lw=0.8, label="TPXO9 prediction")
+        ax[0].plot(days, ico, color=LR, lw=0.7, alpha=0.8, label="Icos30 30 km (R1 output)")
         ax[0].plot(days, y, color=HR, lw=0.8, alpha=0.9, label="RRS 6–18 km (model output)")
         ax[0].set_xlim(days[0], days[-1])
         ax[0].set_title(f"{name.replace('_', ' ')}  ({slat[i]:.2f}°, {slon[i] - 360 * (slon[i] > 180):.2f}°)   "
                         f"RRS tide vs TPXO9 RMS {s['rms_tide_rrs_vs_tpxo_cm']:.1f} cm, "
                         f"Icos30 {s['rms_tide_icos_vs_tpxo_cm']:.1f} cm", fontsize=10)
-        ax[0].legend(loc="upper right", fontsize=8, ncol=2, frameon=False)
+        ax[0].legend(loc="upper right", fontsize=8, ncol=3, frameon=False)
         ax[0].axvspan(45, 50, color="0.9", zorder=0)
         ax[1].plot(days[zoom], ref[zoom], color=REF, lw=1.6, label="TPXO9")
         ax[1].plot(days[zoom], y[zoom], color=HR, lw=1.3, label="RRS 6–18 km")
-        ax[1].plot(days[zoom], ico[zoom], color=LR, lw=1.1, ls="--", label="Icos30 (from harmonics)")
+        ax[1].plot(days[zoom], ico[zoom], color=LR, lw=1.1, ls="--", label="Icos30 30 km")
         ax[1].set_xlim(45, 50)
         ax[1].legend(loc="upper right", fontsize=8, ncol=3, frameon=False)
         ax[2].plot(days, y - ref, color="#1f77b4", lw=0.7, label="RRS − TPXO9")
