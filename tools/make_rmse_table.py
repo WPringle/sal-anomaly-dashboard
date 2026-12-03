@@ -61,6 +61,7 @@ COLUMNS = [
     ("JSL-bandpass-66d", "+ bandpass", "45d 3D", "#e377c2", "3d"),
     ("JSL-rerun-66d", "+ JSL rerun", "45d 3D", "#8c564b", "3d"),
     ("JSL-SYNBATH-n50-66d", "+ SYNBATH, n=50", "45d 3D", "#bcbd22", "3d"),
+    ("ICOS30-R1-205d", "R1: 205d, top drag", "183d 3D", "#8c564b", "3d"),
     # Different mesh (RRSwISC6to18E3r5, 6-18 km), metrics on its own cells. Its
     # own group, so it sits behind a divider and takes no best/worst marks from
     # the IcoswISC30E3r5 progression it is not like-for-like with.

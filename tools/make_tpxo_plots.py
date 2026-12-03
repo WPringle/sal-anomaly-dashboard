@@ -106,6 +106,11 @@ RUNS = {
         "IcoswISC30E3r5_JSL.mpaso.hist.am.harmonicAnalysis.0001-03-01.nc",
         "S&McW + JSL boxcar, SYNBATH roughness, SAL n=50 (45d)",
     ),
+    "ICOS30-R1-205d": (
+        f"{E3SM}/IcoswISC30E3r5_JSL_R1/saved_runs/run_R1_205day_20261130/"
+        "IcoswISC30E3r5_JSL_R1.mpaso.hist.am.harmonicAnalysis.0001-07-01.nc",
+        "IcoswISC30E3r5 (30 km), S&McW + JSL boxcar, SAL n=50, 8 constituents (183d)",
+    ),
     "RRS6to18-JSL-66d": (
         f"{E3SM}/RRSwISC6to18E3r5_JSL/saved_runs/run_JSL_dt180_66day_20261127/"
         "RRSwISC6to18E3r5_JSL.mpaso.hist.am.harmonicAnalysis.0001-03-01.nc",
@@ -129,7 +134,7 @@ DEFAULT_MESH_NAME = "IcoswISC30E3r5"
 
 # Runs whose model amplitude map (<C>_plot.png) this script draws. The older
 # 3D runs' maps were produced elsewhere and are left alone.
-MODEL_AMP_RUNS = {"RRS6to18-JSL-66d"}
+MODEL_AMP_RUNS = {"RRS6to18-JSL-66d", "ICOS30-R1-205d"}
 
 CONSTITUENTS = ["M2", "S2", "N2", "K1", "O1"]
 
