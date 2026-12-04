@@ -181,6 +181,7 @@ def main():
     ap.add_argument("--label", default="run")
     ap.add_argument("--ssh-mean", default=None)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--cells-out", default=None, help="write per-cell fields (npz, float32) for any later binning")
     ap.add_argument("--bin", type=float, default=100.0, help="depth bin width [m]")
     a = ap.parse_args()
 
@@ -200,13 +201,30 @@ def main():
     def binned(f):
         return (np.bincount(np.clip(which[wet], 0, edges.size - 2), f[wet] * A[wet], edges.size - 1) / 1e9).tolist()
 
+    # variable-width bins with an exact cap bin: 100 m to 1000, 200 m to 2000, 500 m to 5500,
+    # then the cells at the deepest vertical level (bottomDepth >= max - 0.01 m) on their own
+    dmax = float(np.nanmax(mesh["depth"]))
+    ve = np.r_[np.arange(0, 1000, 100), np.arange(1000, 2000, 200), np.arange(2000, 5501, 500)].astype(float)
+    ve = np.r_[ve[ve < dmax - 0.01], dmax - 0.01, np.inf]
+    cap_bins = {"edges_m": ve[:-1].tolist() + [None]}
+    vwhich = np.digitize(mesh["depth"], ve) - 1
+
+    def binned_cap(f):
+        return (np.bincount(np.clip(vwhich[wet], 0, ve.size - 2), f[wet] * A[wet], ve.size - 1) / 1e9).tolist()
+
+    cells = {"depth": mesh["depth"].astype(np.float32), "area": A.astype(np.float32),
+             "lon": mesh["lon"].astype(np.float32), "lat": mesh["lat"].astype(np.float32)}
     for c, k in idx.items():
         b = budget(mesh, h, c, k)
+        for q in ("W", "D", "C", "divP"):
+            cells[f"{q}_{c}"] = b[q].astype(np.float32)      # W/m^2 per cell
         r = {q: {"global": tw(b[q], wet), "shelf_lt1000m": tw(b[q], shelf), "deep_ge1000m": tw(b[q], deep)}
              for q in ("W", "divP", "D", "C")}
         res["constituents"][c] = r
         depth_bins[f"D_{c}_GW"] = binned(b["D"])
         depth_bins[f"C_{c}_GW"] = binned(b["C"])
+        cap_bins[f"D_{c}_GW"] = binned_cap(b["D"])
+        cap_bins[f"C_{c}_GW"] = binned_cap(b["C"])
         print(f"{c}: W {r['W']['global']:.3f} TW   int div P {r['divP']['global']:+.4f} TW (should be ~0)   "
               f"D shelf {r['D']['shelf_lt1000m']:.3f} / deep {r['D']['deep_ge1000m']:.3f} TW   "
               f"C {r['C']['global']:.3f} TW")
@@ -214,8 +232,15 @@ def main():
         if f is not None:
             res["drag_TW"][name] = {"global": tw(f, wet), "shelf_lt1000m": tw(f, shelf), "deep_ge1000m": tw(f, deep)}
             depth_bins[f"{name}_GW"] = binned(f)
+            cells[name] = np.asarray(f).astype(np.float32)
+            cap_bins[f"{name}_GW"] = binned_cap(f)
             print(f"{name}: {res['drag_TW'][name]['global']:.3f} TW (all frequencies)")
+    if a.cells_out:
+        np.savez_compressed(a.cells_out, **cells)
+        print("wrote", a.cells_out)
     res["depth_bins"] = depth_bins
+    res["cap_bins"] = cap_bins
+    cap_bins["n_cells"] = np.bincount(np.clip(vwhich[wet], 0, ve.size - 2), minlength=ve.size - 1).tolist()
 
     out = a.out or os.path.join(REPO, "tools", f"energy_budget_{a.label}.json")
     with open(out, "w") as fh:

@@ -56,6 +56,15 @@ def rebin(edges, vals, last_start=5500.0):
     return VEDGES[:-1], dens, tot[-1]
 
 
+def capbins(cb, vals):
+    """Model budgets binned with an exact cap bin (energy_budget.py `cap_bins`): same plotting
+    form as rebin(): (edges, GW per 100 m for all but the last bin, total of the cap bin)."""
+    e = np.array(cb["edges_m"][:-1], float)
+    v = np.asarray(vals, float)
+    w = np.diff(e) / 100.0
+    return e[:-1], v[:-1] / w, v[-1]
+
+
 def load():
     tp = json.load(open(os.path.join(TOOLS, "tpxo_dissipation.json")))
     runs = []
@@ -116,14 +125,15 @@ def main():
             if not all(f"D_{c}_GW" in db for c in cset):
                 continue
             tot = np.sum([db[f"D_{c}_GW"] for c in cset], axis=0)
-            ed, dn, last = rebin(db["edges_m"], tot, np.floor((cap - 1) / 100) * 100)
+            cb = b["cap_bins"]
+            ed, dn, last = capbins(cb, np.sum([cb[f"D_{c}_GW"] for c in cset], axis=0))
             stairs(ax, ed, dn, label=f"{lab} ({tot.sum() / 1e3:.2f} TW)", color=col, lw=1.4)
             ax.plot([max(last, XLIM[0] * 1.01)], [5700], "D", color=col, ms=6)
             ax.annotate(f"{last:.0f}", (max(last, XLIM[0] * 1.01), 5700), xytext=(5, 6), textcoords="offset points", fontsize=7, color=col)
             out["runs"].setdefault(lab, {})[title] = {"total_TW": float(tot.sum() / 1e3)}
         style(ax, f"{title} dissipation D = W − ∇·P", "dissipation [GW per 100 m of depth] (log)")
         ax.legend(frameon=False, fontsize=8, loc="lower right")
-    fig.text(0.5, 0.005, "bins 100 m (<1000), 200 m (<2000), 500 m (<5500); diamonds: last bin = the 100 m bin holding each cap (TPXO9, RRS: >5500 m; Icos30: >5400 m)",
+    fig.text(0.5, 0.005, "bins 100 m (<1000), 200 m (<2000), 500 m (<5500); diamonds: total GW of the cap level (cells at each mesh's deepest level: 5500 / 5550 m); TPXO9: all ocean below 5500 m",
              ha="center", fontsize=8, color="0.35")
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     fig.savefig(os.path.join(IMG, "dissipation_depth.png"))
@@ -133,22 +143,21 @@ def main():
     if runs:
         fig, axs = plt.subplots(1, len(runs), figsize=(5.8 * len(runs), 6.2), dpi=110, squeeze=False)
         for ax, (lab, b, col, cap) in zip(axs[0], runs):
-            db = b["depth_bins"]
-            cs = [c for c in CONS if f"D_{c}_GW" in db]
+            db, cb = b["depth_bins"], b["cap_bins"]
+            cs = [c for c in CONS if f"D_{c}_GW" in cb]
             parts = [
-                ("D, sum of constituents", np.sum([db[f"D_{c}_GW"] for c in cs], axis=0), "k", "-", 1.6),
-                ("bottom drag (all freq.)", db.get("bottomDragEnergyLossMean_GW"), "#1f77b4", "--", 1.2),
-                ("JSL wave drag (all freq.)", db.get("topoWaveDragEnergyLossMean_GW"), "#e377c2", "--", 1.2),
-                ("ice-shelf top drag", db.get("topDragEnergyLossMean_GW"), "#17becf", "--", 1.0),
-                ("resolved conversion C", np.sum([db[f"C_{c}_GW"] for c in cs], axis=0), "#2ca02c", ":", 1.4),
+                ("D, sum of constituents", np.sum([cb[f"D_{c}_GW"] for c in cs], axis=0), "k", "-", 1.6),
+                ("bottom drag (all freq.)", cb.get("bottomDragEnergyLossMean_GW"), "#1f77b4", "--", 1.2),
+                ("JSL wave drag (all freq.)", cb.get("topoWaveDragEnergyLossMean_GW"), "#e377c2", "--", 1.2),
+                ("ice-shelf top drag", cb.get("topDragEnergyLossMean_GW"), "#17becf", "--", 1.0),
+                ("resolved conversion C", np.sum([cb[f"C_{c}_GW"] for c in cs], axis=0), "#2ca02c", ":", 1.4),
             ]
             for name, v, c_, ls, lw in parts:
                 if v is None:
                     continue
-                ed, dn, last = rebin(db["edges_m"], v, np.floor((cap - 1) / 100) * 100)
+                ed, dn, last = capbins(cb, v)
                 stairs(ax, ed, dn, label=f"{name} ({np.sum(v) / 1e3:.2f} TW)", color=c_, ls=ls, lw=lw)
                 ax.plot([max(last, XLIM[0] * 1.01)], [5700], "D", color=c_, ms=5)
-            ax.axhline(cap, color="0.5", ls="--", lw=0.8, alpha=0.7)
             style(ax, f"{lab}: where the energy goes ({len(cs)} constituents)", "[GW per 100 m of depth] (log)")
             ax.legend(frameon=False, fontsize=8, loc="lower right")
         fig.tight_layout()
