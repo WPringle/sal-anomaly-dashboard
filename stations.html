@@ -53,32 +53,30 @@
 <div class="container">
 
   <div class="card">
-    <h2>Hourly sea level at tide gauges</h2>
+    <h2>Sea level at tide gauges</h2>
     <p>
-      The <span class="hr"><b>RRSwISC6to18E3r5</b></span> JSL run (6&ndash;18 km, 66 days, the run on the
-      <a href="tpxo.html">TPXO9</a> and <a href="resolution.html">resolution</a> pages) wrote hourly output at the
-      550 SurgeMIP/GESLA gauge locations. Model sea level is the water-column thickness minus the bottom
-      depth at each gauge&rsquo;s cell, over model days 30&ndash;66 (864 hours;
-      the first 30 days were lost when the run was restarted after the I/O hang). It is compared with the
-      <b>TPXO9-atlas prediction</b> at the nearest TPXO9 ocean point, built from the five forced constituents
-      (M2, S2, N2, K1, O1) with the model&rsquo;s own frequencies, nodal factors and phase convention, so the
-      curves line up exactly when the model&rsquo;s tides do. The <span class="lr"><b>IcoswISC30E3r5</b></span>
-      curve is the 30 km run&rsquo;s own hourly gauge output (R1, the 205-day cold start with the same forcing and
-      start date), shown over the same days. R1 forces eight constituents and the RRS run five, so for the
-      statistics R1&rsquo;s eight are fitted over its full 183-day harmonic window and only the five shared ones
-      are kept; fitting five over the 36 days alone would leak K2, P1 and Q1 into S2, K1 and N2.
+      The 205-day cold-start runs of the resolution study, <span class="hr"><b>R2, RRSwISC6to18E3r5</b></span> (6&ndash;18 km) and
+      <span class="lr"><b>R1, IcoswISC30E3r5</b></span> (30 km), write sea level at the 550 SurgeMIP/GESLA gauge locations,
+      every 6 minutes (R2) and every 30 minutes (R1), at the cell nearest each gauge. Both have the same forcing and start date and force all
+      eight constituents (M2, S2, N2, K2, K1, O1, P1, Q1). The tide at each gauge is a least-squares fit of those eight over model days
+      20&ndash;203 (183 days, long enough to separate K2 from S2 and P1 from K1), using the model&rsquo;s own
+      frequencies, nodal factors and phase convention. It is compared with the <b>TPXO9-atlas prediction</b> of the same eight at the nearest
+      TPXO9 ocean point, so the curves line up exactly when the model&rsquo;s tides do. RMS values compare the fitted tide with that
+      prediction over the same days; the model&rsquo;s own output also contains the non-tidal signal.
     </p>
     <ul class="findings">
-      <li><b>The 6&ndash;18 km mesh is closer to TPXO9 at 82% of the gauges</b>: median
-        tidal RMS difference 4.9 cm against 7.8 cm for the 30 km mesh.</li>
-      <li><b>The biggest gains are where the coast shapes the tide</b>: Anchorage (Cook Inlet), Brest, Hong Kong,
-        Mombasa and the US East and Gulf coasts.</li>
-      <li><b>The macrotidal basins are not fixed, and some get worse</b>, all resonant basins that neither mesh
-        resolves. At Saint-Malo the 6&ndash;18 km run overshoots M2 (4.50 m against TPXO9&rsquo;s 3.68 m; the 30 km
-        run has 3.73 m); at Darwin it is low and 21&deg; late (30 km: 10&deg; late). At Puerto Montt (Gulf of Ancud)
-        both meshes roughly double the M2 amplitude (4.0 and 4.3 m against 2.0 m).</li>
-      <li>The model curve also carries the <b>non-tidal signal</b> from the JRA atmospheric forcing (surges,
-        e.g. Brest days 37&ndash;44) and shallow-water overtides, shown in green in each figure.</li>
+      <li><b>The 6&ndash;18 km mesh is closer to TPXO9 at 83% of the gauges</b>: median
+        tidal RMS difference 5.0 cm against 8.0 cm for the 30 km mesh.</li>
+      <li><b>The biggest gains are where the coast shapes the tide.</b> At Anchorage (Cook Inlet) the 30 km mesh has an M2 amplitude of
+        132 cm and is about 160&deg; out of phase; the 6&ndash;18 km mesh gets 327 cm against TPXO9&rsquo;s
+        335 cm (RMS 62 vs 350 cm). Brest, Hong Kong, Mombasa and the
+        Gulf of St Lawrence and Alaska gauges improve similarly.</li>
+      <li><b>The macrotidal basins are not fixed, and some get worse</b>, all resonant basins that neither mesh fully resolves. At Saint-Malo the
+        6&ndash;18 km run overshoots M2 (4.70 m against TPXO9&rsquo;s 3.68 m; the 30 km run has 3.81 m); at Darwin it is low and
+        21&deg; late (30 km: 11&deg;). At Puerto Montt (Gulf of Ancud) both meshes roughly double the M2 amplitude
+        (4.0 and 4.3 m against 2.0 m).</li>
+      <li>The model curve also carries the <b>non-tidal signal</b> from the JRA atmospheric forcing (surges, e.g. Brest around days 41 and 86)
+        and the model&rsquo;s own drift, shown in green in each figure.</li>
     </ul>
   </div>
 
@@ -86,7 +84,7 @@
     <h2>All gauges</h2>
     <figure><img src="img/stations/station_map.png" alt="map of RMS difference RRS minus Icos30"></figure>
     <p class="caption">Difference between the two meshes&rsquo; tidal RMS error against TPXO9 at each gauge
-      (tide only: the RRS curve is its own five-constituent fit). Blue: the 6&ndash;18 km mesh is closer.
+      (fitted eight-constituent tides, days 20&ndash;203). Blue: the 6&ndash;18 km mesh is closer.
       Circled: the gauges plotted below.</p>
   </div>
 
@@ -108,10 +106,10 @@
       <button class="btn" data-png="img/stations/Mombasa.png">Mombasa</button>
     </div>
     <div class="plot-display"><img id="stn-img" src="img/stations/San_Francisco_CA.png" alt="gauge time series"></div>
-    <p class="caption">Top: model output (orange) and TPXO9 prediction (black) over the whole record; the grey band
-      is enlarged in the middle panel. The 30 km run (brown) is its own hourly output.
-      Bottom: model minus TPXO9 (blue) and the model&rsquo;s non-tidal residual, i.e. the output minus its own
-      five-constituent fit (green). RMS values in the title compare tides only.</p>
+    <p class="caption">Top: model sea level (RRS orange, Icos30 brown) and the TPXO9 prediction (black) over days 20&ndash;205; the grey band
+      is enlarged in the middle panel (RRS every 6 minutes, Icos30 every 30). Bottom: RRS minus TPXO9 (blue) and the
+      model&rsquo;s non-tidal residual, i.e. its output minus its own eight-constituent fit (green). RMS values in the title compare fitted tides
+      with TPXO9 over days 20&ndash;203.</p>
   </div>
 
   <div class="card">
@@ -124,26 +122,24 @@
           <th class="grp hr">M2 &Delta;G RRS [&deg;]</th><th class="lr">Icos30</th>
           <th class="grp">non-tidal RMS [cm]</th></tr></thead>
         <tbody>
-          <tr><td>San Francisco CA</td><td>2.3</td><td class="grp" class="worse">7.7</td><td>6.5</td><td class="grp">53</td><td>53</td><td>58</td><td class="grp">-11</td><td>-5</td><td class="grp">8.4</td></tr>
-          <tr><td>Honolulu Hawaii</td><td>0.8</td><td class="grp" class="better">2.7</td><td>4.5</td><td class="grp">16</td><td>14</td><td>13</td><td class="grp">-9</td><td>+18</td><td class="grp">3.6</td></tr>
-          <tr><td>Anchorage</td><td>10.3</td><td class="grp" class="better">63.7</td><td>340.6</td><td class="grp">335</td><td>304</td><td>132</td><td class="grp">+13</td><td>-163</td><td class="grp">49.2</td></tr>
-          <tr><td>Eastport ME</td><td>7.6</td><td class="grp" class="better">34.0</td><td>65.2</td><td class="grp">271</td><td>305</td><td>244</td><td class="grp">+6</td><td>+19</td><td class="grp">19.8</td></tr>
-          <tr><td>Galveston Pier 21</td><td>0.7</td><td class="grp" class="better">7.4</td><td>11.9</td><td class="grp">11</td><td>19</td><td>25</td><td class="grp">-5</td><td>+11</td><td class="grp">12.7</td></tr>
-          <tr><td>Brest</td><td>6.2</td><td class="grp" class="better">9.4</td><td>39.1</td><td class="grp">193</td><td>198</td><td>208</td><td class="grp">-4</td><td>+13</td><td class="grp">17.9</td></tr>
-          <tr><td>Saint Malo</td><td>11.8</td><td class="grp" class="worse">95.5</td><td>79.3</td><td class="grp">368</td><td>450</td><td>381</td><td class="grp">+14</td><td>+16</td><td class="grp">44.9</td></tr>
-          <tr><td>Reykjavik</td><td>4.4</td><td class="grp" class="better">7.8</td><td>14.3</td><td class="grp">135</td><td>126</td><td>129</td><td class="grp">-3</td><td>+7</td><td class="grp">14.8</td></tr>
-          <tr><td>Hong Kong</td><td>2.0</td><td class="grp" class="better">5.2</td><td>17.0</td><td class="grp">37</td><td>35</td><td>39</td><td class="grp">+3</td><td>+31</td><td class="grp">8.5</td></tr>
-          <tr><td>Darwin</td><td>7.0</td><td class="grp" class="worse">56.7</td><td>38.1</td><td class="grp">185</td><td>151</td><td>156</td><td class="grp">+21</td><td>+11</td><td class="grp">22.6</td></tr>
-          <tr><td>Sydney Port Jackson</td><td>1.8</td><td class="grp" class="better">4.8</td><td>9.5</td><td class="grp">49</td><td>54</td><td>59</td><td class="grp">+4</td><td>+7</td><td class="grp">5.2</td></tr>
-          <tr><td>Puerto Montt</td><td>7.0</td><td class="grp" class="worse">258.0</td><td>200.0</td><td class="grp">200</td><td>402</td><td>428</td><td class="grp">+61</td><td>+25</td><td class="grp">23.4</td></tr>
-          <tr><td>Mombasa</td><td>3.6</td><td class="grp" class="better">9.8</td><td>24.8</td><td class="grp">102</td><td>99</td><td>97</td><td class="grp">+7</td><td>+19</td><td class="grp">1.8</td></tr>
+          <tr><td>San Francisco CA</td><td>2.5</td><td class="grp" class="worse">8.0</td><td>6.8</td><td class="grp">53</td><td>52</td><td>58</td><td class="grp">-11</td><td>-5</td><td class="grp">7.8</td></tr>
+          <tr><td>Honolulu Hawaii</td><td>0.9</td><td class="grp" class="better">2.9</td><td>4.6</td><td class="grp">16</td><td>14</td><td>13</td><td class="grp">-9</td><td>+18</td><td class="grp">3.3</td></tr>
+          <tr><td>Anchorage</td><td>10.7</td><td class="grp" class="better">62.3</td><td>349.5</td><td class="grp">335</td><td>327</td><td>132</td><td class="grp">+14</td><td>-163</td><td class="grp">61.1</td></tr>
+          <tr><td>Eastport ME</td><td>7.7</td><td class="grp" class="better">51.2</td><td>66.0</td><td class="grp">271</td><td>326</td><td>244</td><td class="grp">+8</td><td>+19</td><td class="grp">23.9</td></tr>
+          <tr><td>Galveston Pier 21</td><td>0.8</td><td class="grp" class="better">8.0</td><td>12.3</td><td class="grp">11</td><td>19</td><td>25</td><td class="grp">-7</td><td>+11</td><td class="grp">12.4</td></tr>
+          <tr><td>Brest</td><td>6.5</td><td class="grp" class="better">9.2</td><td>40.6</td><td class="grp">193</td><td>200</td><td>208</td><td class="grp">-3</td><td>+13</td><td class="grp">14.2</td></tr>
+          <tr><td>Saint Malo</td><td>12.2</td><td class="grp" class="worse">112.7</td><td>81.8</td><td class="grp">368</td><td>470</td><td>381</td><td class="grp">+15</td><td>+16</td><td class="grp">49.8</td></tr>
+          <tr><td>Reykjavik</td><td>4.5</td><td class="grp" class="better">8.1</td><td>15.2</td><td class="grp">135</td><td>126</td><td>129</td><td class="grp">-3</td><td>+7</td><td class="grp">12.8</td></tr>
+          <tr><td>Hong Kong</td><td>2.2</td><td class="grp" class="better">6.5</td><td>17.1</td><td class="grp">37</td><td>34</td><td>39</td><td class="grp">+2</td><td>+31</td><td class="grp">11.1</td></tr>
+          <tr><td>Darwin</td><td>7.3</td><td class="grp" class="worse">58.6</td><td>40.2</td><td class="grp">185</td><td>154</td><td>156</td><td class="grp">+21</td><td>+11</td><td class="grp">23.4</td></tr>
+          <tr><td>Sydney Port Jackson</td><td>1.8</td><td class="grp" class="better">5.0</td><td>9.9</td><td class="grp">49</td><td>54</td><td>59</td><td class="grp">+5</td><td>+7</td><td class="grp">7.0</td></tr>
+          <tr><td>Puerto Montt</td><td>7.3</td><td class="grp" class="worse">264.2</td><td>206.8</td><td class="grp">200</td><td>397</td><td>428</td><td class="grp">+62</td><td>+25</td><td class="grp">23.3</td></tr>
+          <tr><td>Mombasa</td><td>3.7</td><td class="grp" class="better">10.0</td><td>25.0</td><td class="grp">102</td><td>99</td><td>97</td><td class="grp">+7</td><td>+19</td><td class="grp">4.2</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="caption">RMS: tidal (five-constituent) curve minus the TPXO9 prediction over the record. M2 amplitude
-      and phase-lag difference from TPXO9 (positive = model late); RRS from a five-constituent fit of its gauge
-      record over days 30&ndash;66, Icos30 from the eight-constituent fit described above (its curve in the figures is
-      the raw output, so it also contains K2, P1 and Q1). Green/red: RRS more than 10% better/worse than
+    <p class="caption">RMS: fitted eight-constituent tide minus the TPXO9 prediction over days 20&ndash;203. M2 amplitude
+      and phase-lag difference from TPXO9 (positive = model late), from the same fits for both runs. Green/red: RRS more than 10% better/worse than
       Icos30. Generated by <code>tools/make_station_plots.py</code> and <code>tools/make_station_page.py</code>
       (all 550 gauges in <code>tools/station_metrics.json</code>).</p>
   </div>

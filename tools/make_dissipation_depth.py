@@ -1,12 +1,18 @@
 #!/usr/bin/env python
 """Tidal dissipation binned by depth (after Pringle et al. 2018, Ocean Modelling
 129, Fig. 11): TPXO9 benchmark (tools/tpxo_dissipation.py) against the model
-energy budgets (tools/energy_budget.py), in equal 100 m bins.
+energy budgets (tools/energy_budget.py), in equal 100 m bins of each cell's total
+water depth (the model's bottomDepth), depth on the vertical axis.
 
     python tools/make_dissipation_depth.py    # img/analysis/dissipation_depth*.png, tools/dissipation_depth.json
 
-Model budgets are picked up when present, so the RRS line appears once its
+Model budgets are picked up when present, so a run appears once its
 energy_budget_<label>.json exists.
+
+The model meshes cap the depth at their deepest vertical level (Icos30 5500 m,
+RRS 5550 m): everything deeper, trenches and the deepest basin floors, is
+assigned to that last level, so its bin collects the dissipation of all the
+deeper ocean. The cap is drawn as a dashed line.
 """
 
 import json
@@ -22,68 +28,111 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(REPO, "tools")
 IMG = os.path.join(REPO, "img", "analysis")
 
-# label, json, colour (as on resolution.html)
+# label, json, colour (as on resolution.html), depth cap [m]
 MODELS = [
-    ("Icos30 (R1)", "energy_budget_R1_Icos30.json", "#8c564b"),
-    ("RRS 6–18 km (R2)", "energy_budget_R2_RRS.json", "#ff7f0e"),
+    ("Icos30 (R1)", "energy_budget_R1_Icos30.json", "#8c564b", 5500.0),
+    ("RRS 6–18 km (R2)", "energy_budget_R2_RRS.json", "#ff7f0e", 5550.0),
 ]
 CONS = ["M2", "S2", "N2", "K2", "K1", "O1", "P1", "Q1"]
-XMAX = 6000.0
+YMAX = 6500.0
+XLIM = (0.3, 3000.0)
+
+
+# variable-width bins [m]: 100 to 1000, 200 to 2000, 500 to 5500, then one bin for the cap level (>= 5499.9 m)
+_V = np.r_[np.arange(0, 1000, 100), np.arange(1000, 2000, 200), np.arange(2000, 5500, 500),
+               [5499.9, 1e9]].astype(float)
+
+
+def rebin(edges, vals, last_start=5500.0):
+    """Sum equal 100 m bins into VEDGES. Returns (plot edges, GW per 100 m, total of last bin).
+    The last (> 5000 m) bin is drawn as a single marker, not a density."""
+    VEDGES = np.r_[_V[:-2], last_start, 1e9]
+    e = np.asarray(edges, float)[:-1]
+    v = np.asarray(vals, float)[: e.size]
+    k = np.clip(np.digitize(e + 50.0, VEDGES) - 1, 0, VEDGES.size - 2)   # 100 m bin by its centre
+    tot = np.bincount(k, v, VEDGES.size - 1)
+    w = np.diff(VEDGES) / 100.0
+    dens = tot[:-1] / w[:-1]
+    return VEDGES[:-1], dens, tot[-1]
 
 
 def load():
     tp = json.load(open(os.path.join(TOOLS, "tpxo_dissipation.json")))
     runs = []
-    for lab, f, col in MODELS:
+    for lab, f, col, cap in MODELS:
         p = os.path.join(TOOLS, f)
         if os.path.exists(p):
-            runs.append((lab, json.load(open(p)), col))
+            runs.append((lab, json.load(open(p)), col, cap))
     return tp, runs
 
 
-def series(edges, vals):
+def stairs(ax, edges, vals, label=None, **kw):
+    """Vertical histogram: depth on y (increasing downward), dissipation on x (log).
+    Each run of consecutive bins above the axis floor is drawn on its own, so bins
+    with net D <= 0 (or below the floor) are gaps instead of lines running off the axis."""
     e = np.asarray(edges)
-    v = np.asarray(vals)
-    mid = 0.5 * (e[:-1] + e[1:])[: v.size]
-    keep = mid < XMAX
-    v = np.where(v[keep] > 0, v[keep], np.nan)   # log axis: leave non-positive bins as gaps
-    return mid[keep], v
+    v = np.asarray(vals, dtype=float)
+    n = min(v.size, e.size - 1)
+    e, v = e[: n + 1], v[:n]
+    ok = (v > XLIM[0]) & (e[:-1] < YMAX)
+    i, first = 0, True
+    while i < n:
+        if not ok[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and ok[j]:
+            j += 1
+        ax.stairs(v[i:j], e[i : j + 1], orientation="horizontal", baseline=None,
+                  label=label if first else None, **kw)
+        first = False
+        i = j
+
+
+def style(ax, title, xlabel):
+    ax.set_xscale("log")
+    ax.set_xlim(*XLIM)
+    ax.set_ylim(YMAX, 0)
+    ax.set_ylabel("water depth [m]")
+    ax.set_xlabel(xlabel)
+    ax.set_title(title, fontsize=10)
+    ax.grid(alpha=0.3, which="both")
 
 
 def main():
     tp, runs = load()
     out = {"TPXO9": {}, "runs": {}}
 
-    fig, axs = plt.subplots(1, 2, figsize=(12, 4.6), dpi=110, sharey=False)
+    fig, axs = plt.subplots(1, 2, figsize=(10.5, 6.2), dpi=110)
     for ax, (cset, title) in zip(axs, ((["M2"], "M2"), (["K1", "O1"], "K1 + O1"))):
         tot = np.sum([tp["constituents"][c]["D_GW_per_bin"] for c in cset], axis=0)
-        x, y = series(tp["edges_m"], tot)
-        ax.step(x, y, where="mid", color="k", lw=1.6, label=f"TPXO9 ({tot.sum() / 1e3:.2f} TW)")
+        ed, dn, last = rebin(tp["edges_m"], tot)
+        stairs(ax, ed, dn, label=f"TPXO9 ({tot.sum() / 1e3:.2f} TW)", color="k", lw=1.6)
+        ax.plot([XLIM[1] * 0.0 + max(last, XLIM[0] * 1.01)], [5700], "D", color="k", ms=6)
+        ax.annotate(f"{last:.0f}", (max(last, XLIM[0] * 1.01), 5700), xytext=(5, -3), textcoords="offset points", fontsize=7, color="k")
         out["TPXO9"][title] = {"total_TW": float(tot.sum() / 1e3)}
-        for lab, b, col in runs:
+        for lab, b, col, cap in runs:
             db = b["depth_bins"]
             if not all(f"D_{c}_GW" in db for c in cset):
                 continue
             tot = np.sum([db[f"D_{c}_GW"] for c in cset], axis=0)
-            x, y = series(db["edges_m"], tot)
-            ax.step(x, y, where="mid", color=col, lw=1.4, label=f"{lab} ({tot.sum() / 1e3:.2f} TW)")
+            ed, dn, last = rebin(db["edges_m"], tot, np.floor((cap - 1) / 100) * 100)
+            stairs(ax, ed, dn, label=f"{lab} ({tot.sum() / 1e3:.2f} TW)", color=col, lw=1.4)
+            ax.plot([max(last, XLIM[0] * 1.01)], [5700], "D", color=col, ms=6)
+            ax.annotate(f"{last:.0f}", (max(last, XLIM[0] * 1.01), 5700), xytext=(5, 6), textcoords="offset points", fontsize=7, color=col)
             out["runs"].setdefault(lab, {})[title] = {"total_TW": float(tot.sum() / 1e3)}
-        ax.set_yscale("log")
-        ax.set_ylim(0.3, 3000)
-        ax.set_xlim(0, XMAX)
-        ax.set_xlabel("depth [m] (equal 100 m bins)")
-        ax.set_ylabel("dissipation per 100 m bin [GW] (log; bins ≤ 0 not drawn)")
-        ax.set_title(f"{title} dissipation D = W − ∇·P", fontsize=10)
-        ax.grid(alpha=0.3, which="both")
-        ax.legend(frameon=False, fontsize=8)
-    fig.tight_layout()
+        style(ax, f"{title} dissipation D = W − ∇·P", "dissipation [GW per 100 m of depth] (log)")
+        ax.legend(frameon=False, fontsize=8, loc="lower right")
+    fig.text(0.5, 0.005, "bins 100 m (<1000), 200 m (<2000), 500 m (<5500); diamonds: last bin = the 100 m bin holding each cap (TPXO9, RRS: >5500 m; Icos30: >5400 m)",
+             ha="center", fontsize=8, color="0.35")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
     fig.savefig(os.path.join(IMG, "dissipation_depth.png"))
     plt.close(fig)
 
     # model breakdown: all-constituent D vs drag losses (all frequencies) and conversion
     if runs:
-        fig, axs = plt.subplots(1, len(runs), figsize=(6 * len(runs), 4.6), dpi=110, squeeze=False)
-        for ax, (lab, b, col) in zip(axs[0], runs):
+        fig, axs = plt.subplots(1, len(runs), figsize=(5.8 * len(runs), 6.2), dpi=110, squeeze=False)
+        for ax, (lab, b, col, cap) in zip(axs[0], runs):
             db = b["depth_bins"]
             cs = [c for c in CONS if f"D_{c}_GW" in db]
             parts = [
@@ -96,16 +145,12 @@ def main():
             for name, v, c_, ls, lw in parts:
                 if v is None:
                     continue
-                x, y = series(db["edges_m"], v)
-                ax.step(x, y, where="mid", color=c_, ls=ls, lw=lw, label=f"{name} ({np.sum(v) / 1e3:.2f} TW)")
-            ax.set_yscale("log")
-            ax.set_ylim(0.3, 3000)
-            ax.set_xlim(0, XMAX)
-            ax.set_xlabel("depth [m] (equal 100 m bins)")
-            ax.set_ylabel("per 100 m bin [GW] (log; bins ≤ 0 not drawn)")
-            ax.set_title(f"{lab}: where the energy goes ({len(cs)} constituents)", fontsize=10)
-            ax.grid(alpha=0.3, which="both")
-            ax.legend(frameon=False, fontsize=8)
+                ed, dn, last = rebin(db["edges_m"], v, np.floor((cap - 1) / 100) * 100)
+                stairs(ax, ed, dn, label=f"{name} ({np.sum(v) / 1e3:.2f} TW)", color=c_, ls=ls, lw=lw)
+                ax.plot([max(last, XLIM[0] * 1.01)], [5700], "D", color=c_, ms=5)
+            ax.axhline(cap, color="0.5", ls="--", lw=0.8, alpha=0.7)
+            style(ax, f"{lab}: where the energy goes ({len(cs)} constituents)", "[GW per 100 m of depth] (log)")
+            ax.legend(frameon=False, fontsize=8, loc="lower right")
         fig.tight_layout()
         fig.savefig(os.path.join(IMG, "dissipation_depth_components.png"))
         plt.close(fig)

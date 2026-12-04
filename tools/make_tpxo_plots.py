@@ -111,6 +111,11 @@ RUNS = {
         "IcoswISC30E3r5_JSL_R1.mpaso.hist.am.harmonicAnalysis.0001-07-01.nc",
         "IcoswISC30E3r5 (30 km), S&McW + JSL boxcar, SAL n=50, 8 constituents (183d)",
     ),
+    "RRS6to18-R2-205d": (
+        f"{E3SM}/RRSwISC6to18E3r5_JSL_R2/saved_runs/run_R2_205day_20261204/"
+        "RRSwISC6to18E3r5_JSL_R2.mpaso.hist.am.harmonicAnalysis.0001-07-01.nc",
+        "RRSwISC6to18E3r5 (6–18 km), S&McW + JSL boxcar, SAL n=50, 8 constituents (183d)",
+    ),
     "RRS6to18-JSL-66d": (
         f"{E3SM}/RRSwISC6to18E3r5_JSL/saved_runs/run_JSL_dt180_66day_20261127/"
         "RRSwISC6to18E3r5_JSL.mpaso.hist.am.harmonicAnalysis.0001-03-01.nc",
@@ -124,6 +129,11 @@ RUNS = {
 # bottomDepth and areaCell will do; the initial-condition file is used because
 # it lives in inputdata and cannot be overwritten by a later run.
 RUN_MESH = {
+    "RRS6to18-R2-205d": (
+        "/global/cfs/cdirs/e3sm/inputdata/ocn/mpas-o/RRSwISC6to18E3r5/"
+        "mpaso.RRSwISC6to18E3r5.20250205.nc",
+        "RRSwISC6to18E3r5",
+    ),
     "RRS6to18-JSL-66d": (
         "/global/cfs/cdirs/e3sm/inputdata/ocn/mpas-o/RRSwISC6to18E3r5/"
         "mpaso.RRSwISC6to18E3r5.20250205.nc",
@@ -134,7 +144,7 @@ DEFAULT_MESH_NAME = "IcoswISC30E3r5"
 
 # Runs whose model amplitude map (<C>_plot.png) this script draws. The older
 # 3D runs' maps were produced elsewhere and are left alone.
-MODEL_AMP_RUNS = {"RRS6to18-JSL-66d", "ICOS30-R1-205d"}
+MODEL_AMP_RUNS = {"RRS6to18-JSL-66d", "ICOS30-R1-205d", "RRS6to18-R2-205d"}
 
 CONSTITUENTS = ["M2", "S2", "N2", "K1", "O1"]
 

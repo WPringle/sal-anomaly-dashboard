@@ -7,6 +7,11 @@ import os
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 M = json.load(open(os.path.join(REPO, "tools", "station_metrics.json")))
 S, SEL = M["summary"], M["selected"]
+A = {x["name"]: x for x in M["all"]}
+
+
+def PD(name, run):
+    return (A[name][f"M2_pha_{run}"] - A[name]["M2_pha_tpxo"] + 180.0) % 360.0 - 180.0
 
 
 def pdiff(a, b):
@@ -95,32 +100,30 @@ html = f"""<!DOCTYPE html>
 <div class="container">
 
   <div class="card">
-    <h2>Hourly sea level at tide gauges</h2>
+    <h2>Sea level at tide gauges</h2>
     <p>
-      The <span class="hr"><b>RRSwISC6to18E3r5</b></span> JSL run (6&ndash;18 km, 66 days, the run on the
-      <a href="tpxo.html">TPXO9</a> and <a href="resolution.html">resolution</a> pages) wrote hourly output at the
-      {S["n"]} SurgeMIP/GESLA gauge locations. Model sea level is the water-column thickness minus the bottom
-      depth at each gauge&rsquo;s cell, over model days {S["days"][0]:.0f}&ndash;{S["days"][1]:.0f} ({S["n_hours"]} hours;
-      the first 30 days were lost when the run was restarted after the I/O hang). It is compared with the
-      <b>TPXO9-atlas prediction</b> at the nearest TPXO9 ocean point, built from the five forced constituents
-      (M2, S2, N2, K1, O1) with the model&rsquo;s own frequencies, nodal factors and phase convention, so the
-      curves line up exactly when the model&rsquo;s tides do. The <span class="lr"><b>IcoswISC30E3r5</b></span>
-      curve is the 30 km run&rsquo;s own hourly gauge output (R1, the 205-day cold start with the same forcing and
-      start date), shown over the same days. R1 forces eight constituents and the RRS run five, so for the
-      statistics R1&rsquo;s eight are fitted over its full 183-day harmonic window and only the five shared ones
-      are kept; fitting five over the 36 days alone would leak K2, P1 and Q1 into S2, K1 and N2.
+      The 205-day cold-start runs of the resolution study, <span class="hr"><b>R2, RRSwISC6to18E3r5</b></span> (6&ndash;18 km) and
+      <span class="lr"><b>R1, IcoswISC30E3r5</b></span> (30 km), write sea level at the {S["n"]} SurgeMIP/GESLA gauge locations,
+      every 6 minutes (R2) and every 30 minutes (R1), at the cell nearest each gauge. Both have the same forcing and start date and force all
+      eight constituents (M2, S2, N2, K2, K1, O1, P1, Q1). The tide at each gauge is a least-squares fit of those eight over model days
+      {S["window_days"][0]:.0f}&ndash;{S["window_days"][1]:.0f} (183 days, long enough to separate K2 from S2 and P1 from K1), using the model&rsquo;s own
+      frequencies, nodal factors and phase convention. It is compared with the <b>TPXO9-atlas prediction</b> of the same eight at the nearest
+      TPXO9 ocean point, so the curves line up exactly when the model&rsquo;s tides do. RMS values compare the fitted tide with that
+      prediction over the same days; the model&rsquo;s own output also contains the non-tidal signal.
     </p>
     <ul class="findings">
       <li><b>The 6&ndash;18 km mesh is closer to TPXO9 at {100 * S["frac_rrs_better"]:.0f}% of the gauges</b>: median
         tidal RMS difference {S["median_rms_rrs_cm"]:.1f} cm against {S["median_rms_icos_cm"]:.1f} cm for the 30 km mesh.</li>
-      <li><b>The biggest gains are where the coast shapes the tide</b>: Anchorage (Cook Inlet), Brest, Hong Kong,
-        Mombasa and the US East and Gulf coasts.</li>
-      <li><b>The macrotidal basins are not fixed, and some get worse</b>, all resonant basins that neither mesh
-        resolves. At Saint-Malo the 6&ndash;18 km run overshoots M2 (4.50 m against TPXO9&rsquo;s 3.68 m; the 30 km
-        run has 3.73 m); at Darwin it is low and 21&deg; late (30 km: 10&deg; late). At Puerto Montt (Gulf of Ancud)
-        both meshes roughly double the M2 amplitude (4.0 and 4.3 m against 2.0 m).</li>
-      <li>The model curve also carries the <b>non-tidal signal</b> from the JRA atmospheric forcing (surges,
-        e.g. Brest days 37&ndash;44) and shallow-water overtides, shown in green in each figure.</li>
+      <li><b>The biggest gains are where the coast shapes the tide.</b> At Anchorage (Cook Inlet) the 30 km mesh has an M2 amplitude of
+        {100 * A["Anchorage"]["M2_amp_icos"]:.0f} cm and is about 160&deg; out of phase; the 6&ndash;18 km mesh gets {100 * A["Anchorage"]["M2_amp_rrs"]:.0f} cm against TPXO9&rsquo;s
+        {100 * A["Anchorage"]["M2_amp_tpxo"]:.0f} cm (RMS {A["Anchorage"]["rms_tide_rrs_vs_tpxo_cm"]:.0f} vs {A["Anchorage"]["rms_tide_icos_vs_tpxo_cm"]:.0f} cm). Brest, Hong Kong, Mombasa and the
+        Gulf of St Lawrence and Alaska gauges improve similarly.</li>
+      <li><b>The macrotidal basins are not fixed, and some get worse</b>, all resonant basins that neither mesh fully resolves. At Saint-Malo the
+        6&ndash;18 km run overshoots M2 ({A["Saint_Malo"]["M2_amp_rrs"]:.2f} m against TPXO9&rsquo;s {A["Saint_Malo"]["M2_amp_tpxo"]:.2f} m; the 30 km run has {A["Saint_Malo"]["M2_amp_icos"]:.2f} m); at Darwin it is low and
+        {PD("Darwin", "rrs"):.0f}&deg; late (30 km: {PD("Darwin", "icos"):.0f}&deg;). At Puerto Montt (Gulf of Ancud) both meshes roughly double the M2 amplitude
+        ({A["Puerto_Montt"]["M2_amp_rrs"]:.1f} and {A["Puerto_Montt"]["M2_amp_icos"]:.1f} m against {A["Puerto_Montt"]["M2_amp_tpxo"]:.1f} m).</li>
+      <li>The model curve also carries the <b>non-tidal signal</b> from the JRA atmospheric forcing (surges, e.g. Brest around days 41 and 86)
+        and the model&rsquo;s own drift, shown in green in each figure.</li>
     </ul>
   </div>
 
@@ -128,7 +131,7 @@ html = f"""<!DOCTYPE html>
     <h2>All gauges</h2>
     <figure><img src="img/stations/station_map.png" alt="map of RMS difference RRS minus Icos30"></figure>
     <p class="caption">Difference between the two meshes&rsquo; tidal RMS error against TPXO9 at each gauge
-      (tide only: the RRS curve is its own five-constituent fit). Blue: the 6&ndash;18 km mesh is closer.
+      (fitted eight-constituent tides, days {S["window_days"][0]:.0f}&ndash;{S["window_days"][1]:.0f}). Blue: the 6&ndash;18 km mesh is closer.
       Circled: the gauges plotted below.</p>
   </div>
 
@@ -138,10 +141,10 @@ html = f"""<!DOCTYPE html>
 {buttons}
     </div>
     <div class="plot-display"><img id="stn-img" src="{SEL[0]["png"]}" alt="gauge time series"></div>
-    <p class="caption">Top: model output (orange) and TPXO9 prediction (black) over the whole record; the grey band
-      is enlarged in the middle panel. The 30 km run (brown) is its own hourly output.
-      Bottom: model minus TPXO9 (blue) and the model&rsquo;s non-tidal residual, i.e. the output minus its own
-      five-constituent fit (green). RMS values in the title compare tides only.</p>
+    <p class="caption">Top: model sea level (RRS orange, Icos30 brown) and the TPXO9 prediction (black) over days 20&ndash;205; the grey band
+      is enlarged in the middle panel (RRS every 6 minutes, Icos30 every 30). Bottom: RRS minus TPXO9 (blue) and the
+      model&rsquo;s non-tidal residual, i.e. its output minus its own eight-constituent fit (green). RMS values in the title compare fitted tides
+      with TPXO9 over days {S["window_days"][0]:.0f}&ndash;{S["window_days"][1]:.0f}.</p>
   </div>
 
   <div class="card">
@@ -158,10 +161,8 @@ html = f"""<!DOCTYPE html>
         </tbody>
       </table>
     </div>
-    <p class="caption">RMS: tidal (five-constituent) curve minus the TPXO9 prediction over the record. M2 amplitude
-      and phase-lag difference from TPXO9 (positive = model late); RRS from a five-constituent fit of its gauge
-      record over days 30&ndash;66, Icos30 from the eight-constituent fit described above (its curve in the figures is
-      the raw output, so it also contains K2, P1 and Q1). Green/red: RRS more than 10% better/worse than
+    <p class="caption">RMS: fitted eight-constituent tide minus the TPXO9 prediction over days {S["window_days"][0]:.0f}&ndash;{S["window_days"][1]:.0f}. M2 amplitude
+      and phase-lag difference from TPXO9 (positive = model late), from the same fits for both runs. Green/red: RRS more than 10% better/worse than
       Icos30. Generated by <code>tools/make_station_plots.py</code> and <code>tools/make_station_page.py</code>
       (all {S["n"]} gauges in <code>tools/station_metrics.json</code>).</p>
   </div>

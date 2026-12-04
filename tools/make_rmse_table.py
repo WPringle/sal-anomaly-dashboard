@@ -66,6 +66,7 @@ COLUMNS = [
     # own group, so it sits behind a divider and takes no best/worst marks from
     # the IcoswISC30E3r5 progression it is not like-for-like with.
     ("RRS6to18-JSL-66d", "RRS 6&ndash;18 km", "45d 3D", "#ff7f0e", "mesh"),
+    ("RRS6to18-R2-205d", "R2: 205d, top drag", "183d 3D", "#ff7f0e", "mesh"),
 ]
 
 # Columns that start a new group and get the left divider.
